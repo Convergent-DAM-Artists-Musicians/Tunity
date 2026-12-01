@@ -155,9 +155,10 @@ export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "t
         <h4>Ask about this recording</h4>
         {!!chat.length && <button className="studio-text-button" disabled={busy} onClick={() => onChat([])}>Clear</button>}
       </div>
-      <div className="ask-log" ref={log} aria-live="polite">
+      <div className="ask-log" ref={log} role="log" aria-label="Coach conversation">
         {chat.map((m, i) => (
           <div key={i} className={`ask-message ${m.role}`}>
+            <span className="ask-speaker">{m.role === "user" ? "You" : "Tunity"}</span>
             <p>{m.content}</p>
             {m.evidence && <EvidenceChips refs={m.evidence} onFocus={onFocus} />}
           </div>
@@ -173,7 +174,12 @@ export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "t
       <form className="ask-form" onSubmit={(e) => { e.preventDefault(); void ask(question); }}>
         <input aria-label="Ask a question about this take" placeholder="Ask about a measure, note or habit…"
           value={question} maxLength={500} disabled={busy} onChange={(e) => setQuestion(e.target.value)} />
-        <button type="submit" className="primary-button" disabled={busy || !question.trim()}>Ask</button>
+        <button type="submit" className="ask-send" aria-label="Send question" disabled={busy || !question.trim()}>
+          <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="currentColor" />
+            <path d="M12 17V7.5M8 11l4-4 4 4" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </form>
     </div>
   );

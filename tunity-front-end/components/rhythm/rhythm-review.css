@@ -1,7 +1,7 @@
 .rr-review {
   --ink: #efdbc5;
   --muted: #bba58f;
-  --line: #5a4738;
+  --line: #4a4a4a;
   --copper: #c99670;
   --flag: #e5a08a;
   color: var(--ink);
@@ -65,7 +65,7 @@
   flex-shrink: 0;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #302721;
+  background: #282828;
   padding: 12px 18px;
   display: grid;
   gap: 8px;
@@ -145,7 +145,7 @@
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #241e19;
+  background: #1f1f1f;
   padding: 0 18px;
 }
 .rr-chart {
@@ -205,7 +205,7 @@
   top: 79px;
   border: 1px solid #c99670;
   background: #9d6f4e;
-  color: #fff0dd;
+  color: #f1f1f1;
 }
 .rr-flagged {
   background: #a55e49;
@@ -213,7 +213,7 @@
 }
 .rr-active {
   box-shadow:
-    0 0 0 2px #241e19,
+    0 0 0 2px #1f1f1f,
     0 0 0 3px #edd8bd;
   z-index: 2;
 }
@@ -260,7 +260,7 @@
 }
 .rr-listen {
   background: #d1aa82;
-  color: #2a2019;
+  color: #212121;
   border: 0;
   border-radius: 5px;
   padding: 11px 15px;
@@ -469,7 +469,7 @@
 }
 /* Shared performance workspace: warm neutrals, compact navigation, clear evidence. */
 .rr-review {
-  --line: #55483d;
+  --line: #4a4a4a;
   margin: 22px 0;
 }
 .rr-heading h3 {
@@ -501,7 +501,7 @@
 .rr-categories button[aria-pressed="true"] {
   background: #d5b38f;
   border-color: #d5b38f;
-  color: #2b241f;
+  color: #252525;
 }
 .rr-categories strong {
   font-size: 12px;
@@ -540,8 +540,8 @@
   padding-top: 24px;
 }
 .rr-chartScroll {
-  background: #211e1b;
-  border-color: #55483d;
+  background: #1e1e1e;
+  border-color: #4a4a4a;
   border-radius: 12px;
 }
 .rr-note {
@@ -613,7 +613,7 @@
   padding: 0;
 }
 .rr-playOptions select {
-  background: #302922;
+  background: #2a2a2a;
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -778,7 +778,7 @@
 .rr-technicalDetails > summary { cursor: pointer; font-size: 14px; font-weight: 500; }
 .rr-technicalDetails .rr-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 20px 0 8px; }
 .rr-technicalDetails .rr-measurements strong { margin-top: 6px; font-variant-numeric: tabular-nums; }
-.rr-measurementHelp { font-size: 12px; line-height: 1.7; color: #b9aaa0; max-width: 65ch; }
+.rr-measurementHelp { font-size: 12px; line-height: 1.7; color: #acacac; max-width: 65ch; }
 @media (max-width: 600px) {
   .rr-detail .rr-metrics { grid-template-columns: 1fr; }
   .rr-detail .rr-metrics > div { padding: 14px 16px; }

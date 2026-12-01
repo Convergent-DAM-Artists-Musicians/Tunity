@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { HeroStaff, Logo } from "@/components/brand";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { PerformanceReview } from "@/components/rhythm/rhythm-review";
 import { useAuth } from "@/components/auth-provider";
@@ -76,19 +77,6 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       strokeLinejoin="round" aria-hidden="true">
       {paths[name]}
     </svg>
-  );
-}
-
-function Brand() {
-  return (
-    <span className="brand">
-      <svg viewBox="0 0 40 45" fill="none" aria-hidden="true">
-        <path d="M8 5c12 0 8 18 13 25 3 4 8 3 8-2V15l6-2v19c0 13-20 12-22 1L9 13 4 9Z"
-          stroke="currentColor" strokeWidth="1.4" />
-        <path d="m18 10 12 7M19 15l11 7M21 21l9 6" stroke="currentColor" />
-      </svg>
-      <span>Tunity</span>
-    </span>
   );
 }
 
@@ -361,7 +349,8 @@ export default function Home() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <Link className="sidebar-brand" href="/workspace" aria-label="Tunity home"><Brand /></Link>
+        <Link className="sidebar-brand" href="/workspace" aria-label="Tunity home" onClick={() => { setView("Home"); setSearch(""); }}><Logo size={46} /></Link>
+        <button className="workspace-new" onClick={() => openUpload()}>New recording <Icon name="plus" size={18} /></button>
 
         <nav aria-label="Main navigation">
           {(["Home", "Pieces", "Files", "Trash"] as const).map((item, i) => (
@@ -369,7 +358,7 @@ export default function Home() {
               aria-current={view === item ? "page" : undefined}
               onClick={() => { setView(item); setSearch(""); setNotice(""); }}>
               <Icon name={(["home", "spark", "folder", "trash"] as const)[i]} />
-              <span>{item === "Pieces" ? "Practice pieces" : item}</span>
+              <span>{item === "Home" ? "Projects" : item === "Pieces" ? "Practice pieces" : item}</span>
               {item === "Files" && (
                 <span className="nav-count">{projects.filter(p => !p.trashed).length}</span>
               )}
@@ -382,11 +371,6 @@ export default function Home() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="practice-note">
-            <span className="tiny-label">A LITTLE EVERY DAY</span>
-            <p>Great sound starts<br />with showing up.</p>
-            <span className="note-line" />
-          </div>
           {authLoading ? <span className="profile-auth-loading" role="status">Checking account…</span> : user ? (
             <button className="account-button" onClick={() => { setAuthError(""); setModal("account"); }}>
               <span className="avatar"><Icon name="user" /></span>
@@ -401,18 +385,10 @@ export default function Home() {
       </aside>
 
       <main className="main-content">
-        <header className="masthead">
-          <span className="masthead-rule" /><Brand />
-          <span className="masthead-rule" />
-        </header>
+        <header className="workspace-top"><Link href="/profile"><Icon name="user" size={20} /> My Profile</Link></header>
 
         <section className="welcome" aria-labelledby="welcome-heading">
-          <div className="welcome-topline">
-            <span className="eyebrow">YOUR PRACTICE, IN TUNE</span>
-            <span className="hero-notes" aria-hidden="true">♩ ♪ ♫</span>
-          </div>
-          <h1 id="welcome-heading">Welcome! Upload files and ask away!</h1>
-          <p>A space for your sound. A little clarity for your next take.</p>
+          <div className="workspace-hero"><HeroStaff /><h1 id="welcome-heading">Welcome</h1></div>
 
           <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); setView("Home"); }}>
             <Icon name="search" />
@@ -443,7 +419,7 @@ export default function Home() {
             <div>
               <span className="eyebrow">YOUR WORKSPACE</span>
               <h2>
-                {view === "Trash" ? "Trash" : view === "Files" ? "Your files" : "Your projects"}
+                {view === "Trash" ? "Trash" : view === "Files" ? "Your files" : "Recent"}
                 <span>{displayedCount.toString().padStart(2, "0")}</span>
               </h2>
             </div>
@@ -459,10 +435,6 @@ export default function Home() {
           </div>
 
 
-          <div className="library-meta">
-            <span>{view === "Trash" ? "Restore a project whenever you’re ready." : "A new perspective on every performance."}</span>
-            <span><i />{projects.some(p => !p.sample) ? "Session workspace" : "Sample projects"}</span>
-          </div>
           <p className="sr-only" role="status">{notice || `${displayedCount} projects shown`}</p>
 
           {displayedCount ? (
@@ -471,19 +443,18 @@ export default function Home() {
                 <Link key={example.id} className="project-card development-folder"
                   href={`/dev/performance?sample=${example.id}`}>
                   <div className="card-top">
-                    <span className="project-symbol tone-0"><Icon name="folder" size={21} /></span>
+                    <span className="project-symbol"><Icon name="folder" size={21} /></span>
                     <span className="card-arrow"><Icon name="arrow" size={17} /></span>
                   </div>
                   <h3>{example.name}</h3>
                   <div className="card-bottom"><span>Analysis &amp; recording</span><span>Sample</span></div>
-                  <div className="card-accent" />
                 </Link>
               ))}
-              {visible.map((project, i) => (
+              {visible.map((project) => (
                 <button key={project.id} className="project-card"
                   onClick={() => openProject(project)}>
                   <div className="card-top">
-                    <span className={`project-symbol tone-${i % 4}`}>
+                    <span className="project-symbol">
                       <Icon name={view === "Files" ? "music" : "folder"} size={21} />
                     </span>
                     <span className="card-arrow"><Icon name="arrow" size={17} /></span>
@@ -493,7 +464,6 @@ export default function Home() {
                     <span>{project.semester}</span>
                     <span>{project.sample ? "Sample" : "Analyzed"}<span className="meta-dot">·</span>{project.date}</span>
                   </div>
-                  <div className="card-accent" />
                 </button>
               ))}
             </div>
@@ -508,10 +478,6 @@ export default function Home() {
 
           </>)}
 
-          <footer className="workspace-footer">
-            <Brand /><span>Made for the moments between the notes.</span>
-            <span>Current practice session</span>
-          </footer>
         </section>
       </main>
 
