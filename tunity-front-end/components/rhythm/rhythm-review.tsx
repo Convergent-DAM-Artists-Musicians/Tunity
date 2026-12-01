@@ -151,6 +151,11 @@ export function PerformanceReview({
       : allFindings.filter((f) => (f.category ?? "rhythm") === category);
   const [measureIndex, setMeasureIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
+  const [selectedExtra, setSelectedExtra] = useState<Finding>();
+  function selectEvent(id?: string) {
+    setSelectedId(id);
+    setSelectedExtra(undefined);
+  }
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -183,7 +188,7 @@ export function PerformanceReview({
     const index = focusMeasure === undefined ? -1 : measures.indexOf(focusMeasure);
     if (index >= 0) {
       setMeasureIndex(index);
-      setSelectedId(focusEvent?.expectedId);
+      selectEvent(focusEvent?.expectedId);
     }
     if (focus.loop !== undefined) setLoop(focus.loop);
   }
@@ -243,7 +248,7 @@ export function PerformanceReview({
     void referencePlayer.current?.close();
     referencePlayer.current = null;
     setMeasureIndex(index);
-    setSelectedId(undefined);
+    selectEvent(undefined);
   };
   async function listen(from: number, to: number) {
     const player = audioRef.current;
@@ -312,24 +317,30 @@ export function PerformanceReview({
       : hasReference
         ? "No numeric target is available. Use the score’s dynamics to guide changes in volume."
         : "A score is needed to compare this recording with written dynamics.";
-  const jumpIssue = () => {
-    for (let step = 1; step <= measures.length; step++) {
-      const index = (measureIndex + step) % measures.length;
-      if (
-        findings.some(
-          (f) =>
-            f.measure === measures[index] ||
-            events.some(
-              (e) =>
-                e.measure === measures[index] && e.expectedId === f.expectedId,
-            ),
-        )
-      ) {
-        move(index);
-        return;
-      }
+  const reviewTargets = findings.flatMap((finding) => {
+    const event = events.find((e) => e.expectedId === finding.expectedId);
+    const index = measures.indexOf(event?.measure ?? finding.measure ?? "");
+    return event || audio ? [{ finding, event, index }] : [];
+  }).sort((a, b) => a.finding.startSec - b.finding.startSec);
+  function reviewFinding(finding: Finding, event?: RhythmEventView) {
+    const index = measures.indexOf(event?.measure ?? finding.measure ?? "");
+    if (index >= 0 && index !== measureIndex) move(index);
+    if (event) {
+      selectEvent(event.expectedId);
+    } else {
+      setSelectedExtra(finding);
+      void listen(Math.max(0, finding.startSec - 0.2), (finding.endSec ?? finding.startSec + 0.3) + 0.2);
     }
-  };
+  }
+  function jumpIssue() {
+    const active = reviewTargets.findLastIndex(({ finding, event }) =>
+      selectedExtra ? finding === selectedExtra : event?.expectedId === selected.expectedId,
+    );
+    const next = active >= 0
+      ? reviewTargets[(active + 1) % reviewTargets.length]
+      : reviewTargets.find(({ index }) => index >= measureIndex) ?? reviewTargets[0];
+    if (next) reviewFinding(next.finding, next.event);
+  }
   return (
     <section
       ref={sectionRef}
@@ -375,9 +386,9 @@ export function PerformanceReview({
                     (e) => e.expectedId === first.expectedId,
                   )!;
                   move(measures.indexOf(event.measure));
-                  setSelectedId(event.expectedId);
+                  selectEvent(event.expectedId);
                 } else if (c.id !== "rhythm") {
-                  setSelectedId(
+                  selectEvent(
                     current.find((e) => e.kind === "note")?.expectedId,
                   );
                 }
@@ -456,7 +467,7 @@ export function PerformanceReview({
           >
             →
           </button>
-          <button onClick={jumpIssue} disabled={!findings.length}>
+          <button onClick={jumpIssue} disabled={!reviewTargets.length}>
             Next finding ↗
           </button>
         </div>
@@ -504,7 +515,7 @@ export function PerformanceReview({
                           <button
                             aria-label={`Inspect pitch at beat ${number(e.beat)}`}
                             aria-pressed={selected.expectedId === e.expectedId}
-                            onClick={() => setSelectedId(e.expectedId)}
+                            onClick={() => selectEvent(e.expectedId)}
                           >
                             {number(e.beat)}
                           </button>
@@ -605,7 +616,7 @@ export function PerformanceReview({
                           left: left(e.targetStartSec),
                           width: width(e.targetStartSec, e.targetEndSec),
                         }}
-                        onClick={() => setSelectedId(e.expectedId)}
+                        onClick={() => selectEvent(e.expectedId)}
                         aria-label={`Score: ${e.rhythmLabel}, measure ${e.measure}, beat ${number(e.beat)}${hasIssue ? ", flagged for review" : ""}`}
                         aria-pressed={active}
                       >
@@ -627,7 +638,7 @@ export function PerformanceReview({
                             left: left(e.actualStartSec),
                             width: width(e.actualStartSec, e.actualEndSec),
                           }}
-                          onClick={() => setSelectedId(e.expectedId)}
+                          onClick={() => selectEvent(e.expectedId)}
                           aria-label={`Played: ${e.rhythmLabel}, ${timing(e.timingErrorMs)}`}
                         >
                           <span>
@@ -645,7 +656,7 @@ export function PerformanceReview({
                               left: left(e.targetStartSec),
                               width: width(e.targetStartSec, e.targetEndSec),
                             }}
-                            onClick={() => setSelectedId(e.expectedId)}
+                            onClick={() => selectEvent(e.expectedId)}
                             aria-label={`Unmatched note at beat ${number(e.beat)}`}
                           >
                             Not matched
@@ -683,7 +694,7 @@ export function PerformanceReview({
           events={current}
           findings={allFindings}
           selectedId={selected.expectedId}
-          onSelect={setSelectedId}
+          onSelect={selectEvent}
           onListen={
             audio
               ? (from, to) => {
@@ -766,6 +777,30 @@ export function PerformanceReview({
         <p role="alert" className={styles.warning}>
           {playError}
         </p>
+      )}
+      {!!measureFindings.length && (
+        <details key={measure} className={styles.findingList} open={measureFindings.length > 1}>
+          <summary>
+            Findings in measure {measure}
+          </summary>
+          {measureFindings.map((f, i) => {
+            const event = current.find((e) => e.expectedId === f.expectedId);
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!event && !audio}
+                onClick={() => reviewFinding(f, event)}
+              >
+                <span className="rr-findingRowHeading">
+                  <strong>{findingTitle(f.kind)}</strong>
+                  <span className="rr-findingLocation">{f.beat !== undefined ? `Beat ${number(f.beat)}` : `${f.startSec.toFixed(2)} s`}</span>
+                </span>
+                <span className="rr-findingRowDescription">{findingMessage(f, event?.kind === "rest")}</span>
+              </button>
+            );
+          })}
+        </details>
       )}
       {(category === "all" ||
         category === "pitch" ||
@@ -988,37 +1023,6 @@ export function PerformanceReview({
             <small>{Math.round(g.confidence * 100)}% evidence</small>
           </div>
         ))}
-      {!!measureFindings.length && (
-        <details className={styles.findingList}>
-          <summary>
-            Findings in measure {measure}
-          </summary>
-          {measureFindings.map((f, i) => {
-            const event = current.find((e) => e.expectedId === f.expectedId);
-            return (
-              <button
-                key={i}
-                type="button"
-                disabled={!event && !audio}
-                onClick={() => {
-                  if (event) setSelectedId(event.expectedId);
-                  else
-                    void listen(
-                      Math.max(0, f.startSec - 0.2),
-                      (f.endSec ?? f.startSec + 0.3) + 0.2,
-                    );
-                }}
-              >
-                <span className="rr-findingRowHeading">
-                  <strong>{findingTitle(f.kind)}</strong>
-                  <span className="rr-findingLocation">{f.beat !== undefined ? `Beat ${number(f.beat)}` : `${f.startSec.toFixed(2)} s`}</span>
-                </span>
-                <span className="rr-findingRowDescription">{findingMessage(f, event?.kind === "rest")}</span>
-              </button>
-            );
-          })}
-        </details>
-      )}
       {previous && (
         <div className="rr-comparison">
           <span className={styles.eyebrow}>
