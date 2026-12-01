@@ -20,6 +20,7 @@ import type {
   NoteMeasurement,
   Category,
 } from "./types.ts";
+import { estimateTempo, unscoredFindings, type TempoEstimate } from "./unscored.ts";
 
 const db = (energy: number) => 10 * Math.log10(Math.max(1e-12, energy));
 const average = (xs: number[]) =>
@@ -115,9 +116,11 @@ export function measurePerformance(
     n: NoteMeasurement,
     message: string,
     confidence: number,
+    extra: Pick<PerformanceFinding, "cents" | "midi" | "expectedMidi" | "timingErrorMs"> = {},
   ) => {
     if (trusted)
       findings.push({
+        ...extra,
         category,
         kind,
         expectedId: n.expectedId,
@@ -243,6 +246,7 @@ export function measurePerformance(
           n,
           `${Math.round(Math.abs(n.cents))} cents ${n.cents > 0 ? "above" : "below"} the expected pitch.`,
           confidence,
+          { cents: Math.round(n.cents), midi: n.midi, expectedMidi: n.expectedMidi },
         );
       if (drift !== undefined && Math.abs(drift) > 35 && Math.abs(drift) < 150)
         add(
@@ -251,6 +255,7 @@ export function measurePerformance(
           n,
           `The sustained pitch moves ${Math.round(Math.abs(drift))} cents ${drift > 0 ? "up" : "down"} from the first to last third.`,
           confidence,
+          { cents: Math.round(drift), midi: n.midi },
         );
     }
     if (
@@ -310,7 +315,7 @@ export function measurePerformance(
           "dynamics",
           "relative_dynamics",
           n,
-          `${Math.abs(delta).toFixed(1)} dB ${delta > 0 ? "louder" : "quieter"} than the relative target.`,
+          `${delta > 0 ? "Louder" : "Quieter"} than the written dynamic, compared with the rest of this take.`,
           0.7,
         );
     });
@@ -333,7 +338,7 @@ export function measurePerformance(
           "dynamics",
           "accent_contrast",
           n,
-          `The accent is ${difference.toFixed(1)} dB relative to its neighbors; little loudness contrast was detected.`,
+          "This accent is barely louder than the notes around it.",
           0.6,
         );
     }
@@ -360,7 +365,7 @@ export function measurePerformance(
         "dynamics",
         "hairpin_contrast",
         span[0],
-        `The marked ${h.kind} changes by ${change.toFixed(1)} dB; the expected direction is not clearly audible in the measured level.`,
+        `The marked ${h.kind} is hard to hear: the volume barely changes in the expected direction.`,
         0.65,
       );
   }
@@ -401,6 +406,12 @@ export function measurePerformance(
       });
     }
   // Tempo is descriptive: an intentional tempo choice or rubato is not automatically an error.
+  const estimatedTempo: TempoEstimate | undefined = score
+    ? tempo.length ? { bpm: Math.round(median(tempo.map((t) => t.bpm))), confidence: 0.9, source: "score" } : undefined
+    : estimateTempo(notes.map((n) => n.startSec));
+  if (!score)
+    for (const f of unscoredFindings(notes, estimatedTempo, { toleranceCents: tolerance }))
+      add(f.category, f.kind, f.note, f.message, f.confidence, { cents: f.cents, midi: f.note.midi, timingErrorMs: f.timingErrorMs });
   const hasArt = score?.events.some(
     (e) =>
       e.notation?.slurToNext ||
@@ -483,6 +494,7 @@ export function measurePerformance(
       }),
       loudness,
       tempo,
+      estimatedTempo,
       recording,
       scoreKey: score
         ? createHash("sha256").update(JSON.stringify(score)).digest("hex")

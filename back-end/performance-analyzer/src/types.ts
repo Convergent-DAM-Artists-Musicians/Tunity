@@ -28,6 +28,13 @@ export type PerformanceFinding = {
   message: string;
   confidence: number;
   status: "review" | "likely";
+  /** Pitch offset in cents (from the score note, or the nearest note without a score). */
+  cents?: number;
+  /** Detected sounding pitch, as fractional MIDI. */
+  midi?: number;
+  /** Sounding pitch the score asks for. */
+  expectedMidi?: number;
+  timingErrorMs?: number;
 };
 export type NoteMeasurement = {
   expectedId: string;
@@ -71,6 +78,8 @@ export type PerformanceInsights = {
     deviationPercent: number;
     intervals: number;
   }[];
+  /** Beats per minute: measured against the score, or estimated from note onsets. */
+  estimatedTempo?: import("./unscored.ts").TempoEstimate;
   recording: {
     rmsDb: number;
     peakDb: number;
