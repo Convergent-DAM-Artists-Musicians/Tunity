@@ -41,7 +41,7 @@ export function ScorePlayer({ score, from, to, label = "Hear it", compact = fals
   }
   return (
     <div className={`score-player ${compact ? "compact" : ""}`}>
-      <button className={compact ? "studio-ghost" : "secondary-button"} disabled={!notes.length} onClick={toggle}>
+      <button type="button" className={compact ? "studio-ghost" : "secondary-button"} disabled={!notes.length} onClick={toggle}>
         {playing ? "■ Stop" : `▶ ${label}`}
       </button>
       {!compact && (

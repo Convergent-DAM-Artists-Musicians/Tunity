@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useBandAccount } from "@/components/accounts/account-provider";
 import { useAudio } from "@/components/audio/audio-provider";
 import { SheetPicker } from "@/components/audio/sheet-music";
+import { PdfScoreReview, type PdfSource } from "@/components/audio/pdf-score-review";
 import { AUDIO_ACCEPT, AUDIO_LIMIT_LABEL, validateAudioInfo } from "@/lib/audio-model";
 import { type SheetChoice } from "@/lib/sheet-model";
 import { loadProfile } from "@/lib/profile";
@@ -117,9 +118,11 @@ export default function Home() {
   const [modal, setModal] = useState<"upload" | "project" | "account" | "etude" | "piece" | "study" | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
   const [sheet, setSheet] = useState<SheetChoice>({ kind: "none" });
-  const { upload: uploadAudio, loading: libraryLoading, error: libraryError } = useAudio();
+  const { upload: uploadAudio, loading: libraryLoading, error: libraryError, sheets } = useAudio();
   const [audio, setAudio] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
+  const [pdfReference, setPdfReference] = useState<File | null>(null);
+  const [pdfProcessing, setPdfProcessing] = useState(false);
   const [uploadSemester, setUploadSemester] = useState("Fall ’26");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -145,6 +148,10 @@ export default function Home() {
   const [samples, setSamples] = useState<{ id: string; title: string; result: SampleResult }[]>();
   const audioUrls = useRef(new Map<string, string>());
   const router = useRouter();
+  const savedPdf = sheet.kind === "existing" ? sheets.find(s => s.key === sheet.key) : undefined;
+  const pdfSource: PdfSource | null = sheet.kind === "new" && sheet.file
+    ? { key: `new:${studyKey(sheet.file)}`, name: sheet.file.name, file: sheet.file }
+    : savedPdf ? { key: `saved:${savedPdf.key}`, name: savedPdf.name, url: savedPdf.url } : null;
 
   useEffect(() => {
     if (modal && !dialog.current?.open) dialog.current?.showModal();
@@ -201,6 +208,7 @@ export default function Home() {
     setSheet({ kind: "none" });
     setAudio(null);
     setReference(withReference?.file ?? null);
+    setPdfReference(null);
     setPreset(withReference ?? null);
     if (withReference) setPrompt(`${withReference.title} · Take ${projects.filter((p) => p.pieceId && p.pieceId === withReference.pieceId).length + 1}`);
     setError("");
@@ -339,7 +347,10 @@ export default function Home() {
 
   async function analyze(event: React.FormEvent) {
     event.preventDefault();
-    if (!audio || busy || authLoading) return;
+    if (!audio || busy || authLoading || pdfProcessing) return;
+    if (analyzeAudio && sheet.kind !== "none" && !pdfReference && !reference) {
+      setError("Recognize and review your PDF first, or choose a reviewed MusicXML/MXL/JSON comparison score."); return;
+    }
     setBusy(true);
     setError("");
     let uploaded = false;
@@ -351,7 +362,8 @@ export default function Home() {
         try {
           const form = new FormData();
           form.append("audio", audio);
-          if (reference) form.append("reference", reference);
+          const comparisonScore = pdfReference ?? reference;
+          if (comparisonScore) form.append("reference", comparisonScore);
           const response = await fetch("/api/analyze", {
             method: "POST",
             headers: { authorization: `Bearer ${await getFirebaseAuth().currentUser!.getIdToken()}` },
@@ -400,6 +412,7 @@ export default function Home() {
 
       setAudio(null);
       setReference(null);
+      setPdfReference(null);
       setPreset(null);
       setSheet({ kind: "none" });
       setPrompt("");
@@ -658,7 +671,7 @@ export default function Home() {
                   </label>
                 </div>
                 <div className="upload-score-options">
-                  <SheetPicker value={sheet} onChange={setSheet} disabled={busy} />
+                  <SheetPicker value={sheet} onChange={value => { setSheet(value); setPdfReference(null); }} disabled={busy || pdfProcessing} />
                   {!videoUpload && <div className="upload-reference">
                     {preset ? (
                       <div className="field-label">
@@ -675,14 +688,17 @@ export default function Home() {
                         <input
                           type="file"
                           accept=".json,.xml,.musicxml,.mxl"
-                          disabled={busy}
-                          onChange={(e) => setReference(e.target.files?.[0] || null)}
+                          disabled={busy || pdfProcessing}
+                          onChange={(e) => { setReference(e.target.files?.[0] || null); setPdfReference(null); }}
                         />
                       </label>
                     )}
                   </div>}
                 </div>
               </section>
+              {!videoUpload && pdfSource && <PdfScoreReview key={pdfSource.key} source={pdfSource} disabled={busy} approved={!!pdfReference}
+                onReady={setPdfReference} onBusy={setPdfProcessing} />}
+              {!videoUpload && pdfReference && <p className="upload-help" role="status">Reviewed PDF melody ready. It will be used to compare your recording.</p>}
               {!videoUpload && isScoreFile(reference) && (
                 <p className="upload-help study-link">
                   <button type="button" className="text-button" disabled={busy}
@@ -718,6 +734,7 @@ export default function Home() {
                   disabled={
                     !audio ||
                     busy ||
+                    pdfProcessing ||
                     authLoading ||
                     libraryLoading ||
                     (!!user && !!libraryError)

@@ -19,6 +19,8 @@ export type ImportedScore = {
   rhythm: { events: ImportedEvent[]; meterMap: { beat: number; numerator: number; denominator: number }[] };
   durationSec: number;
   warnings: string[];
+  source?: "musicxml" | "omr";
+  requiresReview?: boolean;
 };
 
 /** Enough of a score to play it back and locate measures; stored with practice pieces. */

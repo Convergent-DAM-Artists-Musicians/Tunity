@@ -29,6 +29,7 @@ export function SheetPicker({ value, onChange, disabled }: {
         {sheets.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
       </select>
     </label>}
+    <p className="upload-help">Recognize the PDF and review its notes before comparing an audio recording.</p>
     {sheetsLoading && <p role="status">Loading sheet music…</p>}
     {sheetsError && <p role="alert" className="error-message">{sheetsError}</p>}
   </fieldset>;
