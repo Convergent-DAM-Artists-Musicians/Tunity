@@ -61,16 +61,12 @@
 .coach-encouragement { font-size: 11px; color: #b8cfa0; margin: 10px 0 0; }
 .coach-etude { margin-top: 8px; padding-left: 2px; }
 .coach-panel .ask-take { margin-top: 14px; }
-.coach-chat-details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
-.coach-chat-details > summary { cursor: pointer; font-size: 14px; color: var(--text); }
 .coach-reliability { margin: 12px 0; font-size: 12px; color: var(--muted); }
 .coach-reliability > summary { cursor: pointer; }
 .coach-panel .coach-summary { font-size: 15px; line-height: 1.65; margin-block: 16px; }
 
 .ask-take { display: grid; gap: 14px; min-width: 0; }
 .preview-chat { padding: clamp(16px, 3vw, 28px); }
-.ask-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.ask-heading h4 { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
 .ask-log { display: flex; flex-direction: column; gap: 14px; max-height: 360px; overflow: auto; overscroll-behavior: contain; }
 .ask-log:empty { display: none; }
 .ask-message { max-width: min(780px, 90%); min-width: 0; border-radius: 16px; padding: 12px 16px; color: var(--text); }
@@ -85,6 +81,16 @@
 .ask-form input { flex: 1; min-width: 0; padding: 8px 4px; border: 0; background: transparent; color: var(--text); }
 .ask-send { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; color: var(--red); }
 .ask-send:hover:not(:disabled) { color: var(--red-hover); }
+.coach-panel { background: var(--surface); }
+.project-chat-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+.project-chat-summary h3 { margin: 0; }
+.project-chat-summary > span { color: var(--muted); font-size: 13px; }
+.ask-take .ask-log { min-height: clamp(120px, 26vh, 230px); padding-right: 5px; }
+.ask-message .ask-suggestions { margin-top: 10px; }
+.ask-clear { justify-self: end; }
+.ask-add { flex: 0 0 36px; height: 36px; border-radius: 50%; color: var(--text); font-size: 24px; line-height: 1; }
+.ask-add:hover:not(:disabled) { background: var(--surface-3); }
+.coach-panel > .studio-panel-heading { margin: 12px 0 0; }
 
 @media (max-width: 620px) {
   .coach-target summary { grid-template-columns: minmax(0, 1fr) auto 14px; }

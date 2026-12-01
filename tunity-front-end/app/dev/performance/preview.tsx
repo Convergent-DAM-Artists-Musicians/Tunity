@@ -9,6 +9,7 @@ import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
 import type { FocusRequest } from "@/components/studio/evidence";
 import { etudePiece } from "@/components/studio/session-practice";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
+import { TakeNavigation, type TakeView } from "@/components/studio/take-navigation";
 import { sessionPractice, type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { instrumentForProfile } from "@/lib/studio/etude";
 import { putStudio } from "@/lib/studio/studio-db";
@@ -49,6 +50,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const [chat, setChat] = useState<TakeMessage[]>([]);
   const [coach, setCoach] = useState<Record<string, CoachResult>>({});
   const [focus, setFocus] = useState<ReviewFocus>();
+  const [takeView, setTakeView] = useState<TakeView>("chat");
   const [comparisonVersion, setComparisonVersion] = useState(0);
   const [siblings, setSiblings] = useState<TakeOption[]>([]);
   const [loaded, setLoaded] = useState<{
@@ -139,6 +141,10 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const samples = (catalog.length
     ? catalog.filter((c) => c.featured && c.hasAudio !== false).map((c) => c.id)
     : FALLBACK_SAMPLES);
+  const focusAnalysis = (request: FocusRequest) => {
+    setTakeView("analysis");
+    setFocus({ ...request, nonce: Date.now() });
+  };
 
   return (
     <div className="take-shell">
@@ -149,6 +155,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
         <label className="take-picker">
             <select aria-label="Recording" value={sample} onChange={(e) => {
               setSample(e.target.value);
+              setTakeView("chat");
               setChat([]);
               setFocus(undefined);
               setSiblings([]);
@@ -165,7 +172,10 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
         {error ? (
           <p role="alert">{error}</p>
         ) : loaded?.sample === sample ? (
-          <>
+          <div className="project-take-layout">
+            <TakeNavigation view={takeView} onChange={setTakeView} />
+            <div className="project-take-content">
+            <div hidden={takeView !== "chat"}>
             <CoachPanel
               key={`coach-${sample}`}
               className="preview-chat"
@@ -175,14 +185,16 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
               chat={chat}
               onCoach={(next) => setCoach((all) => ({ ...all, [sample]: next }))}
               onChat={setChat}
-              onFocus={(request: FocusRequest) => setFocus({ ...request, nonce: Date.now() })}
+              onFocus={focusAnalysis}
             />
-            <button type="button" className="secondary-button" onClick={() => openPractice(loaded.result)}>
-              Generate practice
-            </button>
+            </div>
             {savedTitle && <p className="studio-status" role="status">“{savedTitle}” saved to Practice pieces.</p>}
+            <div hidden={takeView === "compare"}>
             <PerformanceReview
               key={sample}
+              showAnalysis={takeView === "analysis"}
+              showWaveform={takeView === "chat"}
+              onOpenAnalysis={() => setTakeView("analysis")}
               onCategoryChange={() => setComparisonVersion((version) => version + 1)}
               events={loaded.result.rhythmEvents}
               findings={loaded.result.findings}
@@ -192,9 +204,15 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
               audio={loaded.audio}
               focus={focus}
             />
+            <button type="button" className="secondary-button" onClick={() => openPractice(loaded.result)}>
+              Generate practice
+            </button>
+            </div>
+            <div hidden={takeView !== "compare"}>
             <TakeComparison
               key={`compare-${sample}`}
               collapseVersion={comparisonVersion}
+              openOnEnter={takeView === "compare"}
               variant="clip"
               allowUpload
               current={{
@@ -205,9 +223,11 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
                 result: loaded.result,
               }}
               others={siblings}
-              onFocus={(request: FocusRequest) => setFocus({ ...request, nonce: Date.now() })}
+              onFocus={focusAnalysis}
             />
-          </>
+            </div>
+            </div>
+          </div>
         ) : (
           <p>Loading practice clip…</p>
         )}

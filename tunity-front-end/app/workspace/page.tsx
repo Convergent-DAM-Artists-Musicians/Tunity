@@ -19,6 +19,7 @@ import { listStudio, putStudio } from "@/lib/studio/studio-db";
 import type { CoachResult, EtudeResult, PracticePiece, StudyGuide as Guide, StudySource, TakeMessage } from "@/lib/studio/types";
 import { CoachPanel } from "@/components/studio/coach-panel";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
+import { TakeNavigation, type TakeView } from "@/components/studio/take-navigation";
 import { EtudeWriter } from "@/components/studio/etude-writer";
 import { etudePiece } from "@/components/studio/session-practice";
 import { StudyGuide } from "@/components/studio/study-guide";
@@ -125,6 +126,7 @@ export default function Home() {
   const [selectedPiece, setSelectedPiece] = useState<PracticePiece | null>(null);
   const [preset, setPreset] = useState<ReferencePreset | null>(null);
   const [focus, setFocus] = useState<ReviewFocus>();
+  const [takeView, setTakeView] = useState<TakeView>("chat");
   const [comparisonVersion, setComparisonVersion] = useState(0);
   const [studySource, setStudySource] = useState<StudySource | null>(null);
   const [studyFromUpload, setStudyFromUpload] = useState(false);
@@ -175,6 +177,7 @@ export default function Home() {
 
   function openProject(project: Project) {
     setSelected(project);
+    setTakeView("chat");
     setFocus(undefined);
     setModal("project");
   }
@@ -223,7 +226,10 @@ export default function Home() {
     if (studyFromUpload && reference === source.file) setPreset({ file: source.file, title: piece.title, pieceId: piece.id });
   }
 
-  const requestFocus = (f: FocusRequest) => setFocus({ ...f, nonce: Date.now() });
+  const requestFocus = (f: FocusRequest) => {
+    setTakeView("analysis");
+    setFocus({ ...f, nonce: Date.now() });
+  };
   const pieceFile = (piece: PracticePiece) => new File([piece.file], piece.fileName, { type: piece.file.type || "application/xml" });
 
   function chooseAudio(file?: File) {
@@ -481,7 +487,7 @@ export default function Home() {
         </section>
       </main>
 
-      <dialog ref={dialog} className={`project-dialog ${modal === "project" && selected?.result ? "rhythm-dialog" : ""} ${modal === "etude" || modal === "piece" || modal === "study" ? "studio-dialog" : ""}`} aria-labelledby="dialog-title"
+      <dialog ref={dialog} className={`project-dialog ${modal === "project" && selected?.result ? "rhythm-dialog project-workspace-dialog" : ""} ${modal === "etude" || modal === "piece" || modal === "study" ? "studio-dialog" : ""}`} aria-labelledby="dialog-title"
         onCancel={e => { if (busy) e.preventDefault(); else setModal(null); }}
         onClick={e => { if (e.target === dialog.current && !busy) setModal(null); }}>
         <div className="dialog-content">
@@ -629,57 +635,73 @@ export default function Home() {
 
           {modal === "project" && selected && (
             <>
-              <span className="eyebrow">{selected.sample ? "SAMPLE PROJECT" : "YOUR PERFORMANCE"} · {selected.semester}</span>
-              <h2 id="dialog-title">{selected.name}</h2>
-              <p className="dialog-intro file-caption"><Icon name="music" size={16} />{selected.file}</p>
+              <header className={result ? "project-take-header" : undefined}>
+                {result && <Logo size={34} wordmark={false} />}
+                <div>
+                  <h2 id="dialog-title">{selected.name}</h2>
+                  <p className="dialog-intro file-caption">{selected.file} · {selected.semester}</p>
+                </div>
+              </header>
 
               {result ? (
-                <>
-                  <div className="result-badge"><i /> Performance analysis
-                    <span>{result.hasReference ? "Reference comparison" : "Note detection"}</span>
+                <div className="project-take-layout">
+                  <TakeNavigation view={takeView} onChange={setTakeView} hasComparison={!selected.sample} />
+                  <div className="project-take-content">
+                    <div hidden={takeView !== "chat"}>
+                      <CoachPanel key={`coach-${selected.id}`} title={selected.name} result={result}
+                        coach={selected.coach} chat={selected.chat}
+                        onCoach={(coach) => updateProject(selected.id, { coach })}
+                        onChat={(chat) => updateProject(selected.id, { chat })}
+                        onFocus={requestFocus} onAddRecording={() => openUpload()} />
+                    </div>
+                    <div hidden={takeView === "compare"}>
+                      <PerformanceReview key={selected.id}
+                        showAnalysis={takeView === "analysis"}
+                        showWaveform={takeView === "chat"}
+                        onOpenAnalysis={() => setTakeView("analysis")}
+                        onCategoryChange={() => setComparisonVersion((version) => version + 1)}
+                        events={result.rhythmEvents?.length ? result.rhythmEvents : result.detectedNotes.map((n, i) => ({expectedId:`detected-${i}`,kind:"note" as const,measure:"Recording",beat:i+1,rhythmLabel:"Detected sound",targetStartSec:n.startSec,targetEndSec:n.endSec,actualStartSec:n.startSec,actualEndSec:n.endSec}))}
+                        findings={result.findings} groups={result.rhythmGroups} audio={selected.audioFile} alignment={result.alignment}
+                        insights={result.insights} hasReference={result.hasReference} focus={focus}
+                        onRetry={() => {
+                          const piece = pieces.find((p) => p.id === selected.pieceId);
+                          if (piece) openUpload({ file: pieceFile(piece), title: piece.title, pieceId: piece.id });
+                          else { openUpload(); setPrompt(selected.name); }
+                        }}/>
+                    </div>
+                    <div hidden={takeView !== "analysis"}>
+                    <div className="result-stats">
+                      <div><strong>{result.durationSec.toFixed(1)}<small>s</small></strong><span>Clip length</span></div>
+                      <div><strong>{result.detectedNotes.length}</strong><span>Notes detected</span></div>
+                      <div><strong>{Math.round(result.quality.voicedConfidenceFraction * 100)}<small>%</small></strong><span>{result.rhythmEngine ? "Boundary evidence" : "Confident voiced frames"}</span></div>
+                    </div>
+                    </div>
+
+                    {!selected.sample && (
+                      <div hidden={takeView !== "compare"}>
+                        <TakeComparison key={`compare-${selected.id}`} allowUpload collapseVersion={comparisonVersion}
+                          openOnEnter={takeView === "compare"}
+                          current={{ id: selected.id, name: selected.name, date: selected.date, createdAt: selected.createdAt, result }}
+                          others={projects.filter((p): p is Project & { result: Result } => p.id !== selected.id && !p.trashed && !!p.result)
+                            .map((p): TakeOption => ({ id: p.id, name: p.name, date: p.date, createdAt: p.createdAt, result: p.result }))}
+                          onFocus={requestFocus} />
+                      </div>
+                    )}
+                    <div hidden={takeView !== "analysis"}>
+                    {!result.detectedNotes.length && <p className="upload-help">No reliable notes were detected. Check the recording level and try an isolated melody.</p>}
+                    {result.quality.warnings.map((w, i) => <p className="analysis-warning" key={i}>{w}</p>)}
+
+                    <button className="secondary-button" onClick={() => {
+                      const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "tunity-analysis.json";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}>Download analysis JSON <Icon name="arrow" size={16} /></button>
+                    </div>
                   </div>
-                  <div className="result-stats">
-                    <div><strong>{result.durationSec.toFixed(1)}<small>s</small></strong><span>Clip length</span></div>
-                    <div><strong>{result.detectedNotes.length}</strong><span>Notes detected</span></div>
-                    <div><strong>{Math.round(result.quality.voicedConfidenceFraction * 100)}<small>%</small></strong><span>{result.rhythmEngine ? "Boundary evidence" : "Confident voiced frames"}</span></div>
-                  </div>
-
-                  <CoachPanel key={`coach-${selected.id}`} title={selected.name} result={result}
-                    coach={selected.coach} chat={selected.chat}
-                    onCoach={(coach) => updateProject(selected.id, { coach })}
-                    onChat={(chat) => updateProject(selected.id, { chat })}
-                    onFocus={requestFocus} />
-
-                  <PerformanceReview key={selected.id}
-                    onCategoryChange={() => setComparisonVersion((version) => version + 1)}
-                    events={result.rhythmEvents?.length ? result.rhythmEvents : result.detectedNotes.map((n, i) => ({expectedId:`detected-${i}`,kind:"note" as const,measure:"Recording",beat:i+1,rhythmLabel:"Detected sound",targetStartSec:n.startSec,targetEndSec:n.endSec,actualStartSec:n.startSec,actualEndSec:n.endSec}))}
-                    findings={result.findings} groups={result.rhythmGroups} audio={selected.audioFile} alignment={result.alignment}
-                    insights={result.insights} hasReference={result.hasReference} focus={focus}
-                    onRetry={() => {
-                      const piece = pieces.find((p) => p.id === selected.pieceId);
-                      if (piece) openUpload({ file: pieceFile(piece), title: piece.title, pieceId: piece.id });
-                      else { openUpload(); setPrompt(selected.name); }
-                    }}/>
-
-                  {!selected.sample && (
-                    <TakeComparison key={`compare-${selected.id}`} allowUpload collapseVersion={comparisonVersion}
-                      current={{ id: selected.id, name: selected.name, date: selected.date, createdAt: selected.createdAt, result }}
-                      others={projects.filter((p): p is Project & { result: Result } => p.id !== selected.id && !p.trashed && !!p.result)
-                        .map((p): TakeOption => ({ id: p.id, name: p.name, date: p.date, createdAt: p.createdAt, result: p.result }))}
-                      onFocus={requestFocus} />
-                  )}
-                  {!result.detectedNotes.length && <p className="upload-help">No reliable notes were detected. Check the recording level and try an isolated melody.</p>}
-                  {result.quality.warnings.map((w, i) => <p className="analysis-warning" key={i}>{w}</p>)}
-
-                  <button className="secondary-button" onClick={() => {
-                    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = "tunity-analysis.json";
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  }}>Download analysis JSON <Icon name="arrow" size={16} /></button>
-                </>
+                </div>
               ) : (
                 <div className="sample-panel">
                   <span className="sample-notes" aria-hidden="true">♩ ♫ ♪</span>

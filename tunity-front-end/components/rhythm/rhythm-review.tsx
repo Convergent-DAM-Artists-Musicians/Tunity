@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./rhythm-review.css";
 import { ExpressionReview } from "./expression-review";
+import { RecordingWaveform } from "./recording-waveform";
 import type { PerformanceInsights } from "../../../back-end/performance-analyzer/src/types";
 import type { ReviewFocus } from "@/lib/studio/analysis";
 const styles = {
@@ -98,6 +99,9 @@ type Props = {
   };
   onRetry?: () => void;
   onCategoryChange?: () => void;
+  showAnalysis?: boolean;
+  showWaveform?: boolean;
+  onOpenAnalysis?: () => void;
   /** Jump to a measure or note and play it; a new nonce triggers the jump. */
   focus?: ReviewFocus;
 };
@@ -131,6 +135,9 @@ export function PerformanceReview({
   previous,
   onRetry,
   onCategoryChange,
+  showAnalysis = true,
+  showWaveform = true,
+  onOpenAnalysis,
   focus,
   hasReference = true,
 }: Props) {
@@ -347,6 +354,30 @@ export function PerformanceReview({
       className={styles.review}
       aria-label="Interactive performance review"
     >
+      {audio && <div hidden={!showWaveform}><RecordingWaveform audio={audio} position={position} playing={playing}
+        bands={allFindings.map((finding) => ({ ...finding, label: findingTitle(finding.kind) }))}
+        onToggle={() => {
+          const player = audioRef.current;
+          if (!player) return;
+          if (playing) player.pause();
+          else if (Number.isFinite(player.duration)) {
+            void listen(player.ended ? 0 : player.currentTime, player.duration);
+          }
+        }}
+        onSeek={(seconds) => {
+          if (!audioRef.current || !Number.isFinite(audioRef.current.duration)) return;
+          stopAt.current = null;
+          audioRef.current.currentTime = seconds;
+          setPosition(seconds);
+        }}
+        onBand={(index) => {
+          const finding = allFindings[index];
+          onOpenAnalysis?.();
+          const event = events.find((item) => item.expectedId === finding.expectedId);
+          if (event) reviewFinding(finding, event);
+          void listen(Math.max(0, finding.startSec - 0.12), (finding.endSec ?? finding.startSec + 0.25) + 0.12);
+        }} /></div>}
+      <div className={`rr-analysis-panel${insights ? " rr-analysis-with-categories" : ""}`} hidden={!showAnalysis}>
       <div className={styles.heading}>
         <div>
           <h3>Overall Findings</h3>
@@ -357,7 +388,7 @@ export function PerformanceReview({
         </span>
       </div>
       {insights && (
-        <div className="rr-categories" aria-label="Explore feedback">
+        <nav className="rr-categories" aria-label="Analysis categories">
           <button
             aria-pressed={category === "all"}
             onClick={() => {
@@ -405,8 +436,9 @@ export function PerformanceReview({
               </span>
             </button>
           ))}
-        </div>
+        </nav>
       )}
+      <div className="rr-analysis-content">
       {category !== "all" && (
         <p className="rr-categoryHelp">
           {insights?.categories.find((c) => c.id === category)?.detail}
@@ -1058,6 +1090,8 @@ export function PerformanceReview({
           : "No score supplied; note values and correctness are not inferred."}{" "}
         A flag is a suggestion to review, not a certainty.
       </p>
+      </div>
+      </div>
       <audio
         ref={audioRef}
         preload="metadata"
