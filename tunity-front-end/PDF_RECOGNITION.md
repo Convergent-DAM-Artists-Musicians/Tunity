@@ -5,7 +5,7 @@ port-8080 server and no manually supplied XML/JSON are needed for this flow.
 
 1. Sign in and choose **Upload a recording**.
 2. Select the recording and a new PDF, or choose a saved PDF.
-3. Enable **Analyze this performance**.
+3. Audio recordings are analyzed automatically; videos are saved for playback only.
 4. Set the practice tempo in quarter notes per minute. Choose **Written B-flat
    trumpet** for normal trumpet notation, or **Concert pitch** if the PDF displays
    concert pitches. These settings override the recognized tempo/transposition.

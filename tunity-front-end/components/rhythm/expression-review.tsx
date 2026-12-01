@@ -42,22 +42,18 @@ export function ExpressionReview({
       className="rr-expression"
       aria-label={`${articulation ? "Articulation" : "Dynamics"} review`}
     >
-      <h4>
-        {articulation
-          ? "Articulation · how your notes connect"
-          : "Dynamics · shape and contrast"}
-      </h4>
-      <p>
-        {articulation
-          ? "Inspect sounding length and the silence before the next detected note. A gap alone does not prove a tonguing mistake."
-          : "Compare each note’s recorded level with the typical level in this measure. Loudness differences are not automatically mistakes."}
-      </p>
-      {status?.status !== "assessed" && (
+      <h4>{articulation ? "Articulation" : "Dynamics · shape and contrast"}</h4>
+      {articulation ? (
+        status?.status !== "assessed" && <p className="rr-articulationHint">For articulation feedback, use a score with markings such as slurs or staccato.</p>
+      ) : (
+        <p>Compare each note’s recorded level with the typical level in this measure. Loudness differences are not automatically mistakes.</p>
+      )}
+      {!articulation && status?.status !== "assessed" && (
         <div className="rr-targetNotice">
           <strong>
             {status?.status === "unavailable"
               ? "Assessment unavailable"
-              : `No ${articulation ? "articulation" : "dynamics"} assessment for this recording`}
+              : "No dynamics assessment for this recording"}
           </strong>
           <p>
             {status?.detail ??
@@ -178,17 +174,24 @@ export function ExpressionReview({
       </div>
       {selected && (
         <div className="rr-expressionDetail">
-          <span className="rr-eyebrow">
-            SELECTED NOTE · BEAT {Number(selected.beat.toFixed(3))}
-          </span>
-          <h4>
-            {articulation ? "Connection and release" : "Loudness observation"}
-          </h4>
-          <p>
-            {articulation
-              ? `Sounding length: ${(selected.endSec - selected.startSec).toFixed(2)} seconds. ${selected.gapAfterMs === undefined ? "No following note detected." : `Then ${Math.round(selected.gapAfterMs)} milliseconds of silence before the next detected note.`}`
-              : `${selected.loudnessDb.toFixed(1)} dBFS recorded level. ${Math.abs(selected.loudnessDb - baseline).toFixed(1)} dB ${selected.loudnessDb >= baseline ? "above" : "below"} this measure’s median note level.`}
-          </p>
+          <div className="rr-expressionDetailHeading">
+            <h4>{articulation ? "Connection and release" : "Loudness observation"}</h4>
+            <span className="rr-findingLocation">Beat {Number(selected.beat.toFixed(3))}</span>
+          </div>
+          {articulation ? (
+            <dl className="rr-expressionMetrics">
+              <div>
+                <dt>Sounding length</dt>
+                <dd>{(selected.endSec - selected.startSec).toFixed(2)} s</dd>
+              </div>
+              <div>
+                <dt>Gap after note</dt>
+                <dd>{selected.gapAfterMs === undefined ? "No following note" : `${Math.round(selected.gapAfterMs)} ms`}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p>{selected.loudnessDb.toFixed(1)} dBFS recorded level. {Math.abs(selected.loudnessDb - baseline).toFixed(1)} dB {selected.loudnessDb >= baseline ? "above" : "below"} this measure’s median note level.</p>
+          )}
           {selectedFindings.map((f, i) => (
             <p className="rr-explanation" key={i}>
               {f.message}
@@ -200,7 +203,8 @@ export function ExpressionReview({
             </p>
           ))}
           <button
-            className="rr-textButton"
+            type="button"
+            className="rr-listenSelection"
             disabled={!onListen}
             onClick={() =>
               onListen?.(
@@ -209,13 +213,9 @@ export function ExpressionReview({
               )
             }
           >
-            Listen to this note ↗
+            <span aria-hidden="true">▶</span> Listen to note
           </button>
-          <p className="rr-muted">
-            {articulation
-              ? "Short gaps may be intentional. Assess the score marking and listen before correcting technique."
-              : "Microphone distance and automatic gain affect this measurement. It cannot determine piano or forte from absolute amplitude."}
-          </p>
+          {!articulation && <p className="rr-muted">Microphone distance and automatic gain affect this measurement. It cannot determine piano or forte from absolute amplitude.</p>}
         </div>
       )}
     </section>

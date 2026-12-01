@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useAudio } from "./audio-provider";
 import { type SheetChoice, type SheetRef } from "@/lib/sheet-model";
 import "./sheet-music.css";
@@ -9,18 +9,16 @@ export function SheetPicker({ value, onChange, disabled }: {
   value: SheetChoice; onChange: (value: SheetChoice) => void; disabled: boolean;
 }) {
   const { sheets, sheetsLoading, sheetsError } = useAudio();
-  const id = useId();
   return <fieldset className="sheet-picker" disabled={disabled}>
-    <legend>Sheet music <span className="optional">optional</span></legend>
-    <label className="field-label" htmlFor={id}>Reference for this take</label>
-    <select id={id} value={value.kind} onChange={e => onChange(e.target.value === "new"
+    <legend>Sheet music PDF</legend>
+    <select aria-label="Sheet music PDF" value={value.kind} onChange={e => onChange(e.target.value === "new"
       ? { kind: "new", file: null } : e.target.value === "existing" && sheets[0]
       ? { kind: "existing", slot: sheets[0].slot, key: sheets[0].key, name: sheets[0].name } : { kind: "none" })}>
       <option value="none">No sheet music</option>
       <option value="new" disabled={sheetsLoading || !!sheetsError}>Upload a new PDF</option>
       <option value="existing" disabled={sheetsLoading || !!sheetsError || !sheets.length}>Choose from my sheet music</option>
     </select>
-    {value.kind === "new" && <label className="field-label">Sheet music PDF
+    {value.kind === "new" && <label className="field-label">Choose a PDF (up to 500 KiB)
       <input type="file" accept=".pdf,application/pdf" required onChange={e => onChange({ kind: "new", file: e.target.files?.[0] || null })} />
     </label>}
     {value.kind === "existing" && <label className="field-label">Saved sheet music
@@ -31,8 +29,7 @@ export function SheetPicker({ value, onChange, disabled }: {
         {sheets.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
       </select>
     </label>}
-    <p className="upload-help">PDFs up to 500 KiB · reusable across recordings · sheet music optional</p>
-    <p className="upload-help">Enable performance analysis to recognize this PDF and review its notes before comparing your recording.</p>
+    <p className="upload-help">Recognize the PDF and review its notes before comparing an audio recording.</p>
     {sheetsLoading && <p role="status">Loading sheet music…</p>}
     {sheetsError && <p role="alert" className="error-message">{sheetsError}</p>}
   </fieldset>;

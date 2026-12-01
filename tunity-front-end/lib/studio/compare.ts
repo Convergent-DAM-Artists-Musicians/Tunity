@@ -1,4 +1,5 @@
 import type { AnalysisFinding, AnalysisResult } from "./analysis";
+type PitchReading = { midi: number; offsetCents?: number; driftCents?: number };
 
 export type ComparedFinding = {
   ref: string;
@@ -10,6 +11,7 @@ export type ComparedFinding = {
   message: string;
   startSec: number;
   endSec: number;
+  pitch?: { scoreMidi?: number; earlier?: PitchReading; later?: PitchReading };
 };
 
 export type TakeMetric = {
@@ -85,8 +87,25 @@ export const cleanNotes = (result: AnalysisResult) => metrics(result).clean;
 
 /** Deterministic before/after comparison of two takes of the same score. */
 export function compareTakes(before: AnalysisResult, after: AnalysisResult): TakeComparison {
-  const b = before.findings.map((f) => describe(before, f));
-  const a = after.findings.map((f) => describe(after, f));
+  const earlierNotes = new Map(before.insights?.notes.map((note) => [note.expectedId, note]));
+  const laterNotes = new Map(after.insights?.notes.map((note) => [note.expectedId, note]));
+  const scoreNotes = new Map((after.insights?.scoreNotes ?? before.insights?.scoreNotes ?? []).map((note) => [note.expectedId, note.midi]));
+  const reading = (note: ReturnType<typeof earlierNotes.get>): PitchReading | undefined => {
+    if (!note || !(note.pitchCoverage >= 0.65) || note.midi === undefined || !Number.isFinite(note.midi)) return undefined;
+    return { midi: note.midi, offsetCents: note.cents, driftCents: note.driftCents };
+  };
+  const withPitch = (result: AnalysisResult, finding: AnalysisFinding) => {
+    const entry = describe(result, finding);
+    if (entry.category !== "pitch" || !entry.expectedId) return entry;
+    const earlierNote = earlierNotes.get(entry.expectedId);
+    const laterNote = laterNotes.get(entry.expectedId);
+    const expected = laterNote?.expectedMidi ?? earlierNote?.expectedMidi ?? scoreNotes.get(entry.expectedId);
+    const earlier = reading(earlierNote), later = reading(laterNote);
+    if (expected === undefined && !earlier && !later) return entry;
+    return { ...entry, pitch: { scoreMidi: expected, earlier, later } };
+  };
+  const b = before.findings.map((f) => withPitch(before, f));
+  const a = after.findings.map((f) => withPitch(after, f));
   const afterByKey = new Map<string, Omit<ComparedFinding, "ref">[]>();
   for (const f of a) afterByKey.set(keyOf(f), [...(afterByKey.get(keyOf(f)) ?? []), f]);
   const resolved: ComparedFinding[] = [], persisting: TakeComparison["persisting"] = [];
@@ -129,9 +148,16 @@ export function compareTakes(before: AnalysisResult, after: AnalysisResult): Tak
 }
 
 /** Citation-ready summary of a comparison for the model. */
-export function comparisonDigest(c: TakeComparison, beforeName: string, afterName: string) {
+export function comparisonDigest(c: TakeComparison, beforeName: string, afterName: string, pitchName: (midi: number) => string) {
+  const describeReading = (reading?: PitchReading) => reading && ({
+    nearestNote: pitchName(reading.midi), offsetCents: reading.offsetCents, driftCents: reading.driftCents,
+  });
   const item = (f: ComparedFinding) => ({
     ref: f.ref, category: f.category, kind: f.kind, measure: f.measure, beat: f.beat, message: f.message,
+    pitch: f.pitch && {
+      scoreNote: f.pitch.scoreMidi === undefined ? undefined : pitchName(f.pitch.scoreMidi),
+      earlier: describeReading(f.pitch.earlier), later: describeReading(f.pitch.later),
+    },
   });
   return {
     beforeTake: beforeName.slice(0, 100),
