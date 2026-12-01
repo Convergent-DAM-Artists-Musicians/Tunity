@@ -55,6 +55,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .prompt-bar input { min-width: 0; width: 100%; background: transparent; color: white; font-size: 15px; padding: 8px 0; outline: 0; }
 .prompt-bar input::placeholder { font-style: italic; color: #909090; }
 .prompt-bar:focus-within { box-shadow: 0 0 0 2px #f2b2a2; }
+.prompt-bar .prompt-send { background: var(--red); color: #fff; flex: none; }
+.prompt-bar .prompt-send:hover:not(:disabled) { background: var(--red-hover); color: #fff; }
+.prompt-bar .prompt-send:disabled { background: transparent; color: #6f6f6f; cursor: default; }
+.prompt-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 760px; margin: 12px auto 0; }
+.prompt-suggestions button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 13px; }
+.prompt-suggestions button:hover { background: var(--surface-3); }
 .prompt-bar button { color: #b8b8b8; display: grid; place-items: center; width: 35px; height: 35px; border-radius: 7px; }
 .prompt-bar button:hover { background: #ffffff0c; color: white; }
 .hero-footer { display: flex; justify-content: center; margin-top: 14px; }

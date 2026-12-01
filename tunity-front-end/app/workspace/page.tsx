@@ -24,6 +24,7 @@ import { TakeNavigation, type TakeView } from "@/components/studio/take-navigati
 import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
 import { ClipLibrary, LibrarySearch, type PickedMoment, type PracticeSeed } from "@/components/search/library-search";
 import { clipFromMoment, sameRange, type Clip } from "@/lib/search/clips";
+import { EXAMPLES as SEARCH_EXAMPLES } from "@/lib/search/parse";
 import type { LibraryTake } from "@/lib/search/library";
 import type { AnalysisResult as SampleResult } from "@/lib/studio/analysis";
 import { etudePiece } from "@/components/studio/session-practice";
@@ -276,6 +277,16 @@ export default function Home() {
     return url;
   }
 
+  /** Searches inside every analyzed recording; the Home bar also filters project names while typing. */
+  function runSearch(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    setSearchRequest({ text, nonce: Date.now() });
+    setSearch("");
+    setNotice("");
+    setView("Search");
+  }
+
   function openTake(takeId: string, range?: { startSec: number; endSec: number }) {
     if (takeId.startsWith("practice:")) { router.push(`/dev/performance?sample=${encodeURIComponent(takeId.slice(9))}`); return; }
     const project = projects.find((p) => p.id === takeId);
@@ -478,21 +489,19 @@ export default function Home() {
         <section className="welcome" aria-labelledby="welcome-heading">
           <div className="workspace-hero"><HeroStaff /><h1 id="welcome-heading">Welcome</h1></div>
 
-          <form className="prompt-bar" role="search" onSubmit={e => {
-            e.preventDefault();
-            const text = search.trim();
-            if (!text) return;
-            // Enter searches inside every recording; typing alone still filters project names.
-            setSearchRequest({ text, nonce: Date.now() });
-            setSearch("");
-            setView("Search");
-          }}>
+          <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); runSearch(search); }}>
             <Icon name="search" />
-            <input aria-label="Search your projects and recordings"
-              placeholder="Search projects, or ask: “Where do I play F♯ sharp?”" value={search}
+            <input aria-label="Search your recordings"
+              placeholder="Ask about your recordings: “Where do I play F♯?”" value={search}
               maxLength={300} onChange={e => { setSearch(e.target.value); if (view !== "Search") setView("Home"); }} />
-            {search && <button type="button" aria-label="Clear project search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
+            {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
+            <button type="submit" className="prompt-send" aria-label="Search all recordings" disabled={!search.trim()}><Icon name="arrow" size={18} /></button>
           </form>
+          {view !== "Search" && (
+            <div className="prompt-suggestions" role="group" aria-label="Example searches">
+              {SEARCH_EXAMPLES.map((e) => <button type="button" key={e} onClick={() => runSearch(e)}>{e}</button>)}
+            </div>
+          )}
 
           <div className="hero-footer">
             <div className="hero-actions">

@@ -18,7 +18,7 @@ type CoachReply = { summary: string; patterns: { text: string; clipIds: string[]
 
 const CATEGORY_OPTIONS: [Category, string][] = [["pitch", "Pitch"], ["rhythm", "Rhythm"], ["dynamics", "Dynamics"], ["articulation", "Articulation"], ["tempo", "Tempo"]];
 
-function Glyph({ name }: { name: "play" | "pause" | "save" | "saved" | "open" | "close" }) {
+function Glyph({ name }: { name: "play" | "pause" | "save" | "saved" | "open" | "close" | "filter" }) {
   const d = {
     play: <path d="M8 5v14l11-7Z" fill="currentColor" stroke="none" />,
     pause: <path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none" />,
@@ -26,6 +26,7 @@ function Glyph({ name }: { name: "play" | "pause" | "save" | "saved" | "open" | 
     saved: <path d="M6 3h12v18l-6-4-6 4Z" fill="currentColor" />,
     open: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
     close: <path d="m6 6 12 12M6 18 18 6" />,
+    filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   }[name];
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 }
@@ -78,16 +79,24 @@ export function useSegmentPlayer(audioFor: (takeId: string) => Promise<string | 
   return { playing, play, stop, error };
 }
 
+const sentence = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Facts that add something: not the reason again, and not the time or measure already shown. */
+function details(m: Pick<Moment, "reason" | "facts" | "measure">) {
+  const reason = sentence(m.reason);
+  return m.facts.filter((f) => !/^m\. /.test(f) && !reason.includes(sentence(f)) && !/^\d+ matches here$/.test(f)).slice(0, 2);
+}
+
 function MomentDetails({ m, title }: { m: Pick<Moment, "startSec" | "endSec" | "measure" | "reason" | "facts">; title?: string }) {
   return (
     <div className="ls-moment-text">
-      <span className="ls-moment-where">
+      <p className="ls-reason">{m.reason}</p>
+      <p className="ls-moment-where">
         {title && <strong>{title} · </strong>}
         <time>{formatRange(m.startSec, m.endSec)}</time>
         {m.measure && <span>m. {m.measure}</span>}
-      </span>
-      <p>{m.reason}</p>
-      {m.facts.length > 0 && <ul className="ls-facts">{m.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
+        {details(m).map((f) => <span key={f}>{f}</span>)}
+      </p>
     </div>
   );
 }
@@ -181,6 +190,7 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
   const [instrument, setInstrument] = useState("");
   const [collection, setCollection] = useState(DEFAULT_COLLECTION);
   const [status, setStatus] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const asked = useRef<number | undefined>(undefined);
   const nextId = useRef(1);
   const player = useSegmentPlayer(audioFor);
@@ -249,6 +259,7 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
   }, [last, sort, recording, maxAccuracy, since, instrument, characteristic]);
 
   const instruments = [...new Set(last?.results.map((r) => r.instrument) ?? [])];
+  const filterCount = [recording, characteristic, maxAccuracy, since, instrument].filter(Boolean).length + (sort !== "relevance" ? 1 : 0);
   const momentCount = shown.reduce((s, r) => s + r.moments.length, 0);
   const picked = [...selected.values()];
   const savedAlready = (m: Moment) => clips.some((c) => sameRange(c, m));
@@ -280,16 +291,20 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
   return (
     <section className="library-search" aria-label="Search your recordings">
       <div className="section-title">
-        <div>
-          <span className="eyebrow">SEARCH YOUR RECORDINGS</span>
-          <h2>Results <span>{String(momentCount).padStart(2, "0")}</span></h2>
+        <h2>Results <span>{String(momentCount).padStart(2, "0")}</span></h2>
+        <div className="ls-head-actions">
+          {last && last.results.length > 0 && (
+            <button type="button" className="secondary-button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
+              <Glyph name="filter" /> Filters{filterCount > 0 && ` · ${filterCount}`}
+            </button>
+          )}
+          {turns.length > 0 && <button type="button" className="secondary-button" onClick={() => { setTurns([]); setSelected(new Map()); coach.close(); setStatus(""); }}>New search</button>}
         </div>
-        {turns.length > 0 && <button type="button" className="secondary-button" onClick={() => { setTurns([]); setSelected(new Map()); coach.close(); setStatus(""); }}>New search</button>}
       </div>
 
       {!turns.length && !busy && (
         <div className="ls-intro">
-          <p>Describe what you’re looking for. Search looks through every analyzed recording{ready ? ` (${takes.length})` : ""} and finds the exact moments.</p>
+          <p>Search every recording for a note, a mistake or a tempo.</p>
           <div className="ls-chips">{EXAMPLES.map((e) => <button type="button" key={e} disabled={!ready} onClick={() => void ask(e)}>{e}</button>)}</div>
         </div>
       )}
@@ -297,7 +312,7 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
 
       {turns.length > 1 && (
         <ol className="ls-trail" aria-label="Earlier searches">
-          {turns.slice(0, -1).map((t) => <li key={t.id}><span>{t.question}</span>{t.outcome && <small>{t.outcome.description}</small>}</li>)}
+          {turns.slice(0, -1).map((t) => <li key={t.id}><span>{t.question}</span></li>)}
         </ol>
       )}
 
@@ -306,7 +321,7 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
           <p className="ls-question">{t.question}</p>
           {t.unsupported && (
             <div className="ls-answer">
-              <p>I can’t search for that yet. Search covers notes, note sequences, pitch, rhythm, rests, tempo, accuracy, repeated mistakes and best takes. Try one of these:</p>
+              <p>I can’t search for that yet. Try one of these:</p>
               <div className="ls-chips">{EXAMPLES.map((e) => <button type="button" key={e} onClick={() => void ask(e)}>{e}</button>)}</div>
             </div>
           )}
@@ -314,19 +329,16 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
           {t.outcome && (
             <div className="ls-answer">
               <p className="ls-description">
-                <strong>{t.outcome.description}.</strong>{" "}
-                {t.outcome.results.length
-                  ? `${shown.length} of ${t.outcome.results.length} ${t.outcome.results.length === 1 ? "recording" : "recordings"} shown · ${t.outcome.searched} searched.`
-                  : `${t.outcome.searched} searched.`}
-                {t.viaAi && <span className="ls-note"> Read with AI help; results come from your analysis.</span>}
+                <strong>{t.outcome.description}</strong>
+                <span> · {shown.length} {shown.length === 1 ? "recording" : "recordings"}</span>
               </p>
-              {t.outcome.caveats.map((c) => <p key={c} className="analysis-warning">{c}</p>)}
+              {!t.outcome.results.length && t.outcome.caveats.map((c) => <p key={c} className="ls-caveat">{c}</p>)}
             </div>
           )}
         </div>
       ))}
 
-      {last && last.results.length > 0 && (
+      {last && last.results.length > 0 && showFilters && (
         <div className="ls-filters" role="group" aria-label="Filter and sort results">
           <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
             <option value="relevance">{last.query.best ? "Best first" : "Most relevant"}</option><option value="newest">Newest</option><option value="oldest">Oldest</option>
@@ -361,13 +373,12 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
               <div>
                 <h3>{r.rank ? <span className="ls-rank">{r.rank === 1 ? "Best" : `#${r.rank}`}</span> : null}{r.title}</h3>
                 <p className="ls-meta">
-                  {[r.sample ? "Sample" : r.dateLabel, r.semester, r.instrument, r.hasScore ? "with score" : "no score"].filter(Boolean).join(" · ")}
-                  {r.accuracy !== undefined && <span className="ls-badge">{r.accuracy}% in tune</span>}
+                  {[r.sample ? "" : r.dateLabel, r.accuracy !== undefined ? `${r.accuracy}% in tune` : ""].filter(Boolean).join(" · ")}
                 </p>
-                <p className="ls-summary">{r.summary}</p>
               </div>
-              <button type="button" className="studio-text-button" onClick={() => onOpenTake(r.takeId, r.moments[0])}>Open take <Glyph name="open" /></button>
+              <button type="button" className="ls-open" onClick={() => onOpenTake(r.takeId, r.moments[0])}>Open <Glyph name="open" /></button>
             </header>
+            {r.moments.length !== 1 && r.summary && <p className="ls-summary">{r.summary}</p>}
             {r.moments.length > 0 && (
               <ul className="ls-moments">
                 {r.moments.map((m) => {
@@ -378,11 +389,11 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
                       <PlayButton playing={player.playing === m.key} label={`${r.title} ${formatRange(m.startSec, m.endSec)}`} onClick={() => void player.play(m.key, m.takeId, m.startSec, m.endSec)} />
                       <MomentDetails m={m} />
                       <div className="ls-moment-actions">
-                        <button type="button" className="studio-text-button" disabled={!signedIn || saved} onClick={() => void save([{ moment: m, hit: r }])}
-                          title={signedIn ? undefined : "Sign in to save clips"}>
-                          <Glyph name={saved ? "saved" : "save"} /> {saved ? "Saved" : "Save clip"}
+                        <button type="button" className="ls-icon" disabled={!signedIn || saved} onClick={() => void save([{ moment: m, hit: r }])}
+                          aria-label={saved ? "Clip saved" : "Save clip"} title={!signedIn ? "Sign in to save clips" : saved ? "Saved" : "Save clip"}>
+                          <Glyph name={saved ? "saved" : "save"} />
                         </button>
-                        <button type="button" className="studio-text-button" onClick={() => onOpenTake(m.takeId, m)}>In take</button>
+                        <button type="button" className="ls-icon" aria-label="Open this moment in the take" title="Open in take" onClick={() => onOpenTake(m.takeId, m)}><Glyph name="open" /></button>
                       </div>
                     </li>
                   );
@@ -394,7 +405,7 @@ export function LibrarySearch({ request, takes, ready, semesters, signedIn, clip
       </ul>
 
       {followUps.length > 0 && !picked.length && (
-        <div className="ls-followups"><span>Narrow it down:</span><div className="ls-chips">{followUps.map((f) => <button type="button" key={f} disabled={busy} onClick={() => void ask(f)}>{f}</button>)}</div></div>
+        <div className="ls-followups"><div className="ls-chips">{followUps.map((f) => <button type="button" key={f} disabled={busy} onClick={() => void ask(f)}>{f}</button>)}</div></div>
       )}
 
       {picked.length > 0 && (
@@ -442,10 +453,7 @@ export function ClipLibrary({ clips, signedIn, audioFor, onUpdate, onDelete, onO
   return (
     <section className="library-search clip-library" aria-label="Saved clips">
       <div className="section-title">
-        <div>
-          <span className="eyebrow">YOUR WORKSPACE</span>
-          <h2>Clips <span>{String(clips.length).padStart(2, "0")}</span></h2>
-        </div>
+        <h2>Clips <span>{String(clips.length).padStart(2, "0")}</span></h2>
       </div>
       {names.length > 0 && (
         <div className="toolbar">
@@ -483,8 +491,8 @@ export function ClipLibrary({ clips, signedIn, audioFor, onUpdate, onDelete, onO
               <PlayButton playing={player.playing === c.id} label={`${c.takeTitle} ${formatRange(c.startSec, c.endSec)}`} onClick={() => void player.play(c.id, c.takeId, c.startSec, c.endSec)} />
               <MomentDetails m={c} title={c.takeTitle} />
               <div className="ls-moment-actions">
-                <span className="ls-meta">{c.collection}</span>
-                <button type="button" className="studio-text-button" onClick={() => onOpenTake(c.takeId, c)}>In take</button>
+                <span className="ls-tag">{c.collection}</span>
+                <button type="button" className="ls-icon" aria-label="Open this clip in the take" title="Open in take" onClick={() => onOpenTake(c.takeId, c)}><Glyph name="open" /></button>
               </div>
             </li>
           ))}

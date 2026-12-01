@@ -1,6 +1,9 @@
-/* Library search and saved clips: same surfaces, lines and red accent as the workspace. */
+/* Library search and saved clips: same cards, lines and red accent as the rest of the workspace. */
 .library-search { display: grid; gap: 16px; }
-.library-search .section-title { margin-bottom: 4px; }
+.library-search .section-title { margin-bottom: 0; }
+.ls-head-actions { display: flex; gap: 8px; }
+.ls-head-actions .secondary-button { padding: 8px 14px; font-size: 14px; }
+.ls-head-actions svg { width: 16px; height: 16px; }
 .ls-intro p { color: var(--muted); margin: 0 0 12px; }
 
 .ls-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -8,64 +11,59 @@
 .ls-chips button:hover:not(:disabled) { background: var(--surface-3); }
 .ls-chips button:disabled { opacity: .5; }
 
-.ls-trail { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ls-trail li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; color: var(--muted); }
-.ls-trail li span { color: var(--text); }
-.ls-trail li span::before { content: "› "; color: var(--red-hover); }
+.ls-trail { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.ls-trail li::before { content: "› "; color: var(--red-hover); }
 
-.ls-turn { display: grid; gap: 10px; }
+.ls-turn { display: grid; gap: 8px; }
 .ls-question { justify-self: end; max-width: 80%; margin: 0; padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--bubble); }
-.ls-answer { display: grid; gap: 10px; }
+.ls-answer { display: grid; gap: 6px; }
 .ls-answer p { margin: 0; }
-.ls-description strong { font-weight: 600; }
-.ls-note { color: var(--muted); font-size: 13px; }
-.library-search .analysis-warning { margin: 0; }
+.ls-description span { color: var(--muted); }
+.ls-caveat { font-size: 13px; color: var(--muted); }
 
 .ls-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .ls-filters label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .ls-filters select, .ls-filters input { min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 14px; max-width: 220px; }
 
 .ls-results { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.ls-recording { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); padding: 16px 18px; }
+.ls-recording { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); padding: 18px 20px; }
 .ls-recording > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.ls-recording h3 { margin: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ls-recording h3 { margin: 0; font-size: 18px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
 .ls-rank { font-size: 12px; font-weight: 700; color: #fff; background: var(--red); border-radius: 6px; padding: 2px 7px; }
-.ls-meta { margin: 3px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ls-badge { font-size: 12px; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
-.ls-summary { margin: 8px 0 0; }
-.ls-recording .studio-text-button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
+.ls-meta { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+.ls-summary { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.ls-open { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.ls-open:hover { color: var(--text); background: #ffffff0c; }
 
-.ls-moments { display: grid; gap: 2px; margin: 12px 0 0; padding: 0; list-style: none; }
-.ls-moments li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 8px; }
-.ls-moments li.selected { background: #b32c3524; }
-.ls-moments input[type=checkbox] { margin-top: 9px; width: 16px; height: 16px; accent-color: var(--red); }
+.ls-moments { display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+.ls-moments li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 6px; border-top: 1px solid var(--line); }
+.ls-moments li.selected { background: #b32c3524; border-radius: 8px; }
+.ls-moments input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--red); opacity: .55; }
+.ls-moments input[type=checkbox]:checked, .ls-moments li:hover input[type=checkbox] { opacity: 1; }
 .ls-play { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-3); color: var(--text); }
 .ls-play:hover, .ls-play.playing { background: var(--red); color: #fff; }
 .ls-moment-text { min-width: 0; }
-.ls-moment-text p { margin: 2px 0 0; }
-.ls-moment-where { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-reason { margin: 0; }
+.ls-moment-where { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 2px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ls-moment-where strong { color: var(--text); font-weight: 600; }
-.ls-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
-.ls-facts li { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
-.ls-moment-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.ls-moment-actions .studio-text-button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
-.ls-moment-actions .studio-text-button:disabled { opacity: .55; }
-
-.ls-followups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 13px; }
+.ls-moment-actions { display: flex; align-items: center; gap: 2px; }
+.ls-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+.ls-icon:hover:not(:disabled) { color: var(--text); background: #ffffff0c; }
+.ls-icon:disabled { opacity: .5; cursor: default; }
+.ls-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin-right: 4px; white-space: nowrap; }
 
 .ls-selection { position: sticky; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 12px 30px #0007; }
 .ls-selection.static { position: static; box-shadow: none; }
 .ls-selection .primary-button, .ls-selection .secondary-button { padding: 8px 14px; }
+.ls-selection .studio-text-button { color: var(--muted); font-size: 13px; }
 .ls-collection { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .ls-collection input, .ls-collection select { min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); width: 150px; }
 
 .ls-coach h4 { margin: 14px 0 6px; font-size: 14px; }
 .ls-patterns, .ls-practice { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
-.ls-coach .spinner { display: inline-block; vertical-align: -2px; margin-right: 6px; }
-.library-search > .studio-muted .spinner { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.ls-coach .spinner, .library-search > .studio-muted .spinner { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 
 @media (max-width: 650px) {
   .ls-moments li { grid-template-columns: auto auto minmax(0, 1fr); }
-  .ls-moment-actions { grid-column: 3; flex-direction: row; align-items: center; }
-  .ls-recording > header { flex-direction: column; }
+  .ls-moment-actions { grid-column: 3; }
 }

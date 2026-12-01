@@ -97,7 +97,7 @@ test("missed rests come only from scored recordings, at the flagged rest", () =>
   const out = search("Find sections where I miss a rest.");
   assert.deepEqual(ids(out), ["clip-05", "clip-05-verified"]);
   assert.equal(out.results.find((r) => r.takeId === "clip-05").moments[0].measure, "4");
-  assert.match(out.caveats[0], /8 recordings have no score/);
+  assert.match(out.caveats[0], /8 recordings without a score/);
 });
 
 test("tempo against the score: none faster, measure 3 of clip 05 slower", () => {

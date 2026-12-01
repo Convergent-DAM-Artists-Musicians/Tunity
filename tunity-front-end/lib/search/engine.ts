@@ -160,7 +160,6 @@ function problemHit(p: IndexedProblem, reason?: string): Hit {
   const facts = [p.message];
   if (p.note) facts.push(noteName(p.note.written));
   if (p.measure) facts.push(`m. ${p.measure}${p.beat ? `, beat ${p.beat}` : ""}`);
-  if (!p.likely) facts.push("possible (lower confidence)");
   return { startSec: p.startSec, endSec: p.endSec, measure: p.measure, facts, reason: reason ?? p.message, severity: p.confidence * (p.likely ? 1 : 0.7), problemIds: [p.id], count: 1 };
 }
 
@@ -173,8 +172,13 @@ function categoryHits(idx: TakeIndex, q: SearchQuery) {
 function restHits(idx: TakeIndex, q: SearchQuery) {
   if (!q.rests) return undefined;
   if (!idx.hasScore) return null;
-  return idx.rests.filter((r) => r.problem && inMeasures(r.measure, q))
-    .map((r) => ({ ...problemHit(r.problem!, `Sound where the score has a rest (m. ${r.measure}, beat ${r.beat})`) }));
+  return idx.rests.filter((r) => r.problem && inMeasures(r.measure, q)).map((r): Hit => {
+    const ms = /(\d+) ms of sound/.exec(r.problem!.message)?.[1];
+    return {
+      ...problemHit(r.problem!), reason: `Played through the rest on beat ${r.beat}`,
+      facts: ms ? [`${ms} ms of sound in the rest`] : [],
+    };
+  });
 }
 
 function accuracyHits(idx: TakeIndex, q: SearchQuery) {
@@ -465,7 +469,7 @@ export function searchLibrary(query: SearchQuery, takes: LibraryTake[]): SearchO
     return [recording(idx, moments, summaries.join(" · "), score)];
   }).sort(byScore);
 
-  if (noScore) caveats.push(`${plural(noScore, "recording")} ${noScore === 1 ? "has" : "have"} no score, so ${query.rests ? "rests" : query.tempo ? "the marked tempo" : "measures"} can't be checked there. Attach a score when you upload to include ${noScore === 1 ? "it" : "them"}.`);
+  if (noScore) caveats.push(`${plural(noScore, "recording")} without a score couldn't be checked for ${query.rests ? "rests" : query.tempo ? "tempo" : "measures"}.`);
   if (!results.length && !noScore) caveats.push(`Nothing matched in the ${plural(pool.length, "recording")} searched${query.tempo ? `: no measure was more than ${TEMPO_DEVIATION_PERCENT}% ${query.tempo} than marked` : ""}.`);
   else if (!results.length && query.tempo) caveats.push(`In the recordings with a score, no measure was more than ${TEMPO_DEVIATION_PERCENT}% ${query.tempo} than marked.`);
   if (noPitch) caveats.push(`${plural(noPitch, "recording")} had too few clearly measured notes to judge pitch accuracy.`);
