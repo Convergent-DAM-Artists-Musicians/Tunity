@@ -152,12 +152,37 @@ input::file-selector-button { border: 1px solid #51463e; padding: 10px 8px; marg
 .upload-help { font-size: 11px; color: #b5a89c; line-height: 1.65; margin: 0 0 20px; }
 .upload-help code { display: block; font-size: 9px; overflow-wrap: anywhere; color: #d1b09a; margin-top: 5px; }
 .privacy-note { font-size: 10px; line-height: 1.65; color: #a5968a; text-align: center; margin: 13px 0 0; }
-.upload-form .dialog-intro { margin-bottom: 16px; }
-.upload-form h2 { margin-top: 8px; margin-bottom: 8px; }
-.upload-form .field-label { gap: 6px; margin-bottom: 12px; }
-.upload-form .drop-zone { gap: 8px; padding: 20px 14px; margin: 2px 0 14px; }
-.upload-form .upload-options { gap: 12px; margin-top: 4px; }
-.upload-form .upload-options .field-label { margin-bottom: 10px; }
+.project-dialog:has(.upload-form, .etude-form) {
+  width: min(700px, calc(100vw - 32px)) !important;
+  overflow-x: hidden;
+  background: radial-gradient(ellipse at 5% 0%, #ad644220, transparent 50%), #282625;
+}
+.dialog-content .practice-form-heading { display: flex; align-items: center; gap: 13px; margin: 0 0 23px; padding-right: 36px; }
+.dialog-content .practice-form-heading h2 { margin: 0; line-height: 1.15; letter-spacing: -.6px; }
+.practice-form-mark { display: grid; place-items: center; flex: 0 0 43px; height: 43px; border: 1px solid #e3a07c50; border-radius: 10px; background: #e3a07c17; color: #f0be9f; font-size: 21px; }
+.practice-form-settings { margin-top: 17px; padding: 0 15px; border: 1px solid #50433c; border-radius: 9px; background: #ffffff05; }
+.practice-form-footer { display: flex; align-items: center; justify-content: flex-end; padding-top: 16px; }
+.practice-form-footer .primary-button { min-width: 210px; }
+.upload-drop-mark { display: inline-flex; color: #d9aa91; }
+.upload-form .field-label { min-width: 0; gap: 7px; margin: 0; }
+.upload-form .drop-zone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 13px; width: 100%; min-height: 86px; padding: 12px 14px; border: 1px dashed #76584a; border-radius: 9px; background: #211d1b; text-align: left; }
+.upload-form .drop-zone:hover:not(:disabled) { background: #302826; border-color: #b4866b; }
+.upload-form .drop-zone.has-file { border-style: solid; border-color: #a0a779; }
+.drop-zone.has-file .upload-drop-mark { color: #b6c295; }
+.upload-form .upload-drop-copy { display: grid; gap: 4px; min-width: 0; color: #f9ede4; overflow-wrap: anywhere; }
+.upload-drop-copy strong { font-size: 15px; font-weight: 600; }
+.upload-drop-copy > span { display: block; color: #b5a89c; font-size: 11px; }
+.upload-drop-action { justify-self: start; color: #e1b59c; font-size: 12px; white-space: nowrap; }
+.upload-form .practice-form-settings h3 { margin: 0 0 13px; padding: 13px 0; border-bottom: 1px solid #50433c; color: #e9d2c4; font-size: 13px; font-weight: 500; }
+.upload-score-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; margin: 13px 0 12px; }
+.upload-score-options > :only-child { grid-column: 1 / -1; }
+.upload-form .sheet-picker { margin: 0; padding: 0; border: 0; }
+.upload-form .sheet-picker legend { margin-bottom: 7px; padding: 0; color: #d1c1b3; font-size: 11px; }
+.upload-form .sheet-picker > select { min-height: 38px; border-color: #52463f; border-radius: 6px; background: #33302e; color: #f2e5d9; }
+.upload-reference { min-width: 0; }
+.upload-reference input[type=file] { min-height: 38px; padding: 3px; border: 1px solid #52463f; border-radius: 6px; background: #33302e; }
+.upload-reference input::file-selector-button { padding: 6px 8px; }
+.upload-form input[type=file] { min-width: 0; max-width: 100%; }
 .upload-form > .upload-help { margin: 8px 0 14px; }
 .upload-form label.upload-help { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 12px; line-height: 1.45; }
 .upload-form label.upload-help input { margin-top: 2px; }

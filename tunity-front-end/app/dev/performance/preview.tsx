@@ -6,7 +6,7 @@ import { PerformanceReview } from "@/components/rhythm/rhythm-review";
 import { CoachPanel } from "@/components/studio/coach-panel";
 import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
 import type { FocusRequest } from "@/components/studio/evidence";
-import { etudePiece, SessionPracticeCard } from "@/components/studio/session-practice";
+import { etudePiece } from "@/components/studio/session-practice";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
 import { sessionPractice, type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { instrumentForProfile } from "@/lib/studio/etude";
@@ -48,6 +48,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const [chat, setChat] = useState<TakeMessage[]>([]);
   const [coach, setCoach] = useState<Record<string, CoachResult>>({});
   const [focus, setFocus] = useState<ReviewFocus>();
+  const [comparisonVersion, setComparisonVersion] = useState(0);
   const [siblings, setSiblings] = useState<TakeOption[]>([]);
   const [loaded, setLoaded] = useState<{
     sample: string;
@@ -58,25 +59,23 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const { user } = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
   const [seed, setSeed] = useState<EtudeSeed>();
-  const [notice, setNotice] = useState("");
+  const [savedTitle, setSavedTitle] = useState("");
 
-  function openPractice(result: PerformanceResult, coachWeaknesses?: string[]) {
+  function openPractice(result: PerformanceResult) {
     const session = sessionPractice(result, sample);
-    const weaknesses = coachWeaknesses?.length ? coachWeaknesses : session.weaknesses;
+    const targets = coach[sample]?.targets;
+    const weaknesses = targets?.length ? targets.map((target) => `${target.title}: ${target.observation}`) : session.weaknesses;
     setSeed({
       session: sample,
       weaknesses,
       context: session.context,
-      summary: session.summary,
-      prompt: weaknesses.length ? "" : "Write a new exercise with similar meter and phrasing, using original notes.",
       timeSignature: session.meter,
       tempoBpm: session.scoreBpm,
       collection: sample,
     });
-    setNotice("");
+    setSavedTitle("");
     dialog.current?.showModal();
   }
-
   useEffect(() => {
     const abort = new AbortController();
     fetch("/api/dev-performance?catalog=1", { signal: abort.signal })
@@ -156,6 +155,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
           setChat([]);
           setFocus(undefined);
           setSiblings([]);
+          setSavedTitle("");
         }}>
           {samples.map((s) => (
             <option key={s}>{s}</option>
@@ -176,13 +176,14 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
             onCoach={(next) => setCoach((all) => ({ ...all, [sample]: next }))}
             onChat={setChat}
             onFocus={(request: FocusRequest) => setFocus({ ...request, nonce: Date.now() })}
-            onEtude={(weaknesses) => openPractice(loaded.result, weaknesses)}
           />
-          <SessionPracticeCard name={sample} findingCount={loaded.result.findings.length}
-            onGenerate={() => openPractice(loaded.result, coach[sample]?.targets.map((t) => `${t.title}: ${t.observation}`))} />
-          {notice && <p className="studio-status" role="status">{notice} <Link href="/workspace">Open Practice pieces →</Link></p>}
+          <button type="button" className="secondary-button" onClick={() => openPractice(loaded.result)}>
+            Generate practice
+          </button>
+          {savedTitle && <p className="studio-status" role="status">“{savedTitle}” saved to Practice pieces.</p>}
           <PerformanceReview
             key={sample}
+            onCategoryChange={() => setComparisonVersion((version) => version + 1)}
             events={loaded.result.rhythmEvents}
             findings={loaded.result.findings}
             insights={loaded.result.insights}
@@ -193,6 +194,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
           />
           <TakeComparison
             key={`compare-${sample}`}
+            collapseVersion={comparisonVersion}
             variant="clip"
             allowUpload
             current={{
@@ -211,17 +213,17 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
       )}
       <dialog ref={dialog} className="project-dialog studio-dialog" aria-labelledby="dialog-title"
         onClose={() => setSeed(undefined)}
-        onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="dialog-content">
-          <button className="dialog-close" aria-label="Close dialog" onClick={() => dialog.current?.close()}>✕</button>
+          <button type="button" className="dialog-close" aria-label="Close dialog" onClick={() => dialog.current?.close()}>✕</button>
           {seed && (
-            <EtudeWriter key={JSON.stringify(seed)} seed={seed} defaultInstrument={instrumentForProfile()}
-              collections={[seed.collection ?? "Etudes", "Etudes"]}
+            <EtudeWriter seed={seed} defaultInstrument={instrumentForProfile()}
+              collections={[sample, "Etudes"]}
               onSave={async (etude, collection, request) => {
                 if (!user) throw new Error("Sign in to save practice pieces.");
                 await putStudio("pieces", etudePiece(etude, collection, request, user.uid));
                 dialog.current?.close();
-                setNotice(`“${etude.title}” saved to Practice pieces.`);
+                setSavedTitle(etude.title);
               }} />
           )}
         </div>

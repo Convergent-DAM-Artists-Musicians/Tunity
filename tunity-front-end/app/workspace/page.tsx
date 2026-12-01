@@ -12,15 +12,15 @@ import { SheetPicker } from "@/components/audio/sheet-music";
 import { AUDIO_ACCEPT, AUDIO_LIMIT_LABEL, validateAudioInfo } from "@/lib/audio-model";
 import { type SheetChoice } from "@/lib/sheet-model";
 import { loadProfile } from "@/lib/profile";
-import { sessionPractice, type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
+import { type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { cleanNotes } from "@/lib/studio/compare";
 import { instrumentForProfile } from "@/lib/studio/etude";
 import { listStudio, putStudio } from "@/lib/studio/studio-db";
 import type { CoachResult, EtudeResult, PracticePiece, StudyGuide as Guide, StudySource, TakeMessage } from "@/lib/studio/types";
 import { CoachPanel } from "@/components/studio/coach-panel";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
-import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
-import { etudePiece, SessionPracticeCard } from "@/components/studio/session-practice";
+import { EtudeWriter } from "@/components/studio/etude-writer";
+import { etudePiece } from "@/components/studio/session-practice";
 import { StudyGuide } from "@/components/studio/study-guide";
 import { PieceDetail, PracticePieces } from "@/components/studio/practice-pieces";
 import type { FocusRequest } from "@/components/studio/evidence";
@@ -141,7 +141,7 @@ export default function Home() {
   const [selectedPiece, setSelectedPiece] = useState<PracticePiece | null>(null);
   const [preset, setPreset] = useState<ReferencePreset | null>(null);
   const [focus, setFocus] = useState<ReviewFocus>();
-  const [etudeSeed, setEtudeSeed] = useState<EtudeSeed>();
+  const [comparisonVersion, setComparisonVersion] = useState(0);
   const [studySource, setStudySource] = useState<StudySource | null>(null);
   const [studyFromUpload, setStudyFromUpload] = useState(false);
   const [studyCache, setStudyCache] = useState<Record<string, Guide>>({});
@@ -208,26 +208,6 @@ export default function Home() {
   }
 
   function generatePractice() {
-    setEtudeSeed(undefined);
-    setModal("etude");
-  }
-
-  function practiceForTake(project: Project, result: Result, coachWeaknesses?: string[]) {
-    const session = sessionPractice(result, project.name);
-    const piece = pieces.find((p) => p.id === project.pieceId);
-    const weaknesses = coachWeaknesses?.length ? coachWeaknesses : session.weaknesses;
-    setEtudeSeed({
-      session: project.name,
-      weaknesses,
-      context: session.context,
-      summary: session.summary,
-      prompt: weaknesses.length ? "" : "Write a new exercise with similar meter and phrasing, using original notes.",
-      instrument: piece?.instrument,
-      keyName: piece?.keyName,
-      timeSignature: piece?.meter ?? session.meter,
-      tempoBpm: piece?.tempoBpm ?? session.scoreBpm,
-      collection: project.name.slice(0, 40),
-    });
     setModal("etude");
   }
 
@@ -756,17 +736,14 @@ export default function Home() {
                     <div><strong>{Math.round(result.quality.voicedConfidenceFraction * 100)}<small>%</small></strong><span>{result.rhythmEngine ? "Boundary evidence" : "Confident voiced frames"}</span></div>
                   </div>
 
-                  <SessionPracticeCard name={selected.name} findingCount={result.findings.length}
-                    onGenerate={() => practiceForTake(selected, result, selected.coach?.targets.map((t) => `${t.title}: ${t.observation}`))} />
-
                   <CoachPanel key={`coach-${selected.id}`} title={selected.name} result={result}
                     coach={selected.coach} chat={selected.chat}
                     onCoach={(coach) => updateProject(selected.id, { coach })}
                     onChat={(chat) => updateProject(selected.id, { chat })}
-                    onFocus={requestFocus}
-                    onEtude={(weaknesses) => practiceForTake(selected, result, weaknesses)} />
+                    onFocus={requestFocus} />
 
                   <PerformanceReview key={selected.id}
+                    onCategoryChange={() => setComparisonVersion((version) => version + 1)}
                     events={result.rhythmEvents?.length ? result.rhythmEvents : result.detectedNotes.map((n, i) => ({expectedId:`detected-${i}`,kind:"note" as const,measure:"Recording",beat:i+1,rhythmLabel:"Detected sound",targetStartSec:n.startSec,targetEndSec:n.endSec,actualStartSec:n.startSec,actualEndSec:n.endSec}))}
                     findings={result.findings} groups={result.rhythmGroups} audio={selected.audioFile} alignment={result.alignment}
                     insights={result.insights} hasReference={result.hasReference} focus={focus}
@@ -777,7 +754,7 @@ export default function Home() {
                     }}/>
 
                   {!selected.sample && (
-                    <TakeComparison key={`compare-${selected.id}`} allowUpload
+                    <TakeComparison key={`compare-${selected.id}`} allowUpload collapseVersion={comparisonVersion}
                       current={{ id: selected.id, name: selected.name, date: selected.date, createdAt: selected.createdAt, result }}
                       others={projects.filter((p): p is Project & { result: Result } => p.id !== selected.id && !p.trashed && !!p.result)
                         .map((p): TakeOption => ({ id: p.id, name: p.name, date: p.date, createdAt: p.createdAt, result: p.result }))}
@@ -819,7 +796,7 @@ export default function Home() {
           {modal === "account" && <><h2 id="dialog-title">Your band account</h2><p className="dialog-intro">{user?.email}</p><p>Recordings, sheet music, progress, and feedback are shared by everyone signed in to this band account.</p><Link className="primary-button" href="/profile">Band account and sign-in settings</Link><button className="secondary-button full-width" disabled={!!authBusy} onClick={() => void logOut()}>Sign out</button>{authError && <p role="alert">{authError}</p>}</>}
 
           {modal === "etude" && (
-            <EtudeWriter key={JSON.stringify(etudeSeed ?? {})} seed={etudeSeed} defaultInstrument={instrument}
+            <EtudeWriter defaultInstrument={instrument}
               collections={[...new Set(["Etudes", ...pieces.filter((p) => !p.trashed).map((p) => p.collection)])]}
               onSave={saveEtude} />
           )}
