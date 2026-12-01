@@ -16,7 +16,6 @@ const styles = {
   detailHeading: "rr-detailHeading",
   dim: "rr-dim",
   expected: "rr-expected",
-  explanation: "rr-explanation",
   extra: "rr-extra",
   eyebrow: "rr-eyebrow",
   findingList: "rr-findingList",
@@ -74,6 +73,7 @@ type Finding = {
   beat?: number;
   confidence?: number;
   status?: string;
+  durationErrorMs?: number;
 };
 type Group = {
   id: string;
@@ -97,10 +97,23 @@ type Props = {
     insights: PerformanceInsights;
   };
   onRetry?: () => void;
+  onCategoryChange?: () => void;
   /** Jump to a measure or note and play it; a new nonce triggers the jump. */
   focus?: ReviewFocus;
 };
 const number = (n: number) => Number(n.toFixed(3));
+const findingTitle = (kind: string) => kind.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const findingMessage = (finding: Finding, isRest: boolean) =>
+  isRest && finding.kind === "misplaced_rest" && finding.durationErrorMs !== undefined && Number.isFinite(finding.durationErrorMs)
+    ? `${Math.round(finding.durationErrorMs)} ms of sound during the rest.`
+    : finding.message;
+
+function median(values: number[]) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return undefined;
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+}
+
 const timing = (n?: number) =>
   n === undefined
     ? "Not matched"
@@ -117,6 +130,7 @@ export function PerformanceReview({
   insights,
   previous,
   onRetry,
+  onCategoryChange,
   focus,
   hasReference = true,
 }: Props) {
@@ -143,6 +157,7 @@ export function PerformanceReview({
   const [playError, setPlayError] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const startAt = useRef(0);
   const stopAt = useRef<number | null>(null);
   useEffect(() => {
@@ -176,7 +191,8 @@ export function PerformanceReview({
     if (!focus) return;
     audioRef.current?.pause();
     stopAt.current = null;
-    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const scrollTarget = focus.showDetail && focusEvent ? detailRef.current ?? sectionRef.current : sectionRef.current;
+    scrollTarget?.scrollIntoView({ behavior: "smooth", block: "start" });
     const inMeasure = events.filter((e) => e.measure === focusMeasure);
     const from = focus.startSec ?? (inMeasure.length ? Math.min(...inMeasure.map((e) => Math.min(e.targetStartSec, e.actualStartSec ?? Infinity))) : undefined);
     const to = focus.endSec ?? (inMeasure.length ? Math.max(...inMeasure.map((e) => Math.max(e.targetEndSec, e.actualEndSec ?? 0))) : undefined);
@@ -281,6 +297,21 @@ export function PerformanceReview({
   const selectedMeasurement = insights?.notes.find(
     (n) => n.expectedId === selected.expectedId,
   );
+  const typicalLoudness = median(insights?.notes.map((note) => note.loudnessDb) ?? []);
+  const dynamicsOffsets = insights?.notes.flatMap((note) =>
+    note.dynamicsTargetDb === undefined ? [] : [note.loudnessDb - note.dynamicsTargetDb],
+  ).filter(Number.isFinite) ?? [];
+  const dynamicsOffset = dynamicsOffsets.length >= 3 ? median(dynamicsOffsets) : undefined;
+  const loudnessTarget = dynamicsOffset !== undefined && selectedMeasurement?.dynamicsTargetDb !== undefined
+    ? selectedMeasurement.dynamicsTargetDb + dynamicsOffset
+    : undefined;
+  const loudnessGuidance = selected.kind === "rest" && hasReference
+    ? "The shaded area marks the rest. The score calls for silence there."
+    : loudnessTarget !== undefined && selectedMeasurement
+      ? `The selected note measured ${Math.round(selectedMeasurement.loudnessDb)} dBFS. Its relative target for this take is about ${Math.round(loudnessTarget)} dBFS.`
+      : hasReference
+        ? "No numeric target is available. Use the score’s dynamics to guide changes in volume."
+        : "A score is needed to compare this recording with written dynamics.";
   const jumpIssue = () => {
     for (let step = 1; step <= measures.length; step++) {
       const index = (measureIndex + step) % measures.length;
@@ -307,11 +338,7 @@ export function PerformanceReview({
     >
       <div className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>PERFORMANCE REVIEW</span>
-          <h3>Your playing, in focus</h3>
-          <p>
-            Compare your recording with the score. Select a note to explore it.
-          </p>
+          <h3>Overall Findings</h3>
         </div>
         <span className={styles.count}>
           {findings.length} {findings.length === 1 ? "finding" : "findings"} to
@@ -322,9 +349,12 @@ export function PerformanceReview({
         <div className="rr-categories" aria-label="Explore feedback">
           <button
             aria-pressed={category === "all"}
-            onClick={() => setCategory("all")}
+            onClick={() => {
+              if (category !== "all") onCategoryChange?.();
+              setCategory("all");
+            }}
           >
-            <strong>Overview</strong>
+            <strong>All findings</strong>
             <span>{allFindings.length} findings</span>
           </button>
           {insights.categories.map((c) => (
@@ -332,6 +362,7 @@ export function PerformanceReview({
               key={c.id}
               aria-pressed={category === c.id}
               onClick={() => {
+                if (category !== c.id) onCategoryChange?.();
                 setCategory(c.id);
                 const first = allFindings.find(
                   (f) =>
@@ -430,13 +461,9 @@ export function PerformanceReview({
           </button>
         </div>
       </div>
-      {(category === "all" || category === "pitch") && (
+      {category === "pitch" && (
         <section className="rr-pitchPanel" aria-label="Pitch note comparison">
-          <h4>Pitch · which notes need attention?</h4>
-          <p>
-            Expected and played notes are shown in concert pitch (sounding
-            pitch), including octave. Select a row to inspect and listen.
-          </p>
+          <h4>Pitch</h4>
           <div className="rr-pitchTable">
             <table>
               <thead>
@@ -516,7 +543,7 @@ export function PerformanceReview({
       )}
       {(category === "all" || category === "rhythm") && (
         <>
-          <h4 className="rr-sectionTitle">Rhythm · timing and note lengths</h4>
+          <h4 className="rr-sectionTitle">Timing</h4>
           <div className={styles.legend}>
             <span>
               <i className={styles.scoreKey} />
@@ -743,7 +770,7 @@ export function PerformanceReview({
       {(category === "all" ||
         category === "pitch" ||
         category === "rhythm") && (
-        <div className={styles.detail} aria-live="polite">
+        <div ref={detailRef} className={styles.detail} aria-live="polite">
           <div className={styles.detailHeading}>
             <div>
               <span className={styles.eyebrow}>
@@ -891,39 +918,44 @@ export function PerformanceReview({
                 zero
               />
             )}
-          {selectedFindings.map((f, i) => (
-            <p className={styles.explanation} key={i}>
-              <strong>{f.kind.replaceAll("_", " ")}</strong>
-              {f.message}
-              {f.confidence !== undefined && (
-                <span>
-                  {Math.round(f.confidence * 100)}% evidence ·{" "}
-                  {f.status === "likely" ? "Likely finding" : "Needs review"}
-                </span>
-              )}
-            </p>
-          ))}
-          <button
-            className={styles.textButton}
-            disabled={!audio}
-            onClick={() =>
-              listen(
-                Math.max(
-                  0,
-                  (selected.actualStartSec ?? selected.targetStartSec) - 0.2,
-                ),
-                Math.max(selected.targetEndSec, selected.actualEndSec ?? 0) +
-                  0.2,
-              )
-            }
-          >
-            Listen to this {selected.kind === "rest" ? "rest" : "note"} ↗
-          </button>
+          <div className={selectedFindings.length ? "rr-selectionFinding" : "rr-selectionPlayback"}>
+            {selectedFindings.length > 0 && (
+              <div className="rr-findingNotes">
+                {selectedFindings.map((f, i) => (
+                  <div className="rr-findingNote" key={i}>
+                    <h5>{findingTitle(f.kind)}</h5>
+                    <p>{findingMessage(f, selected.kind === "rest")}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              className="rr-listenSelection"
+              disabled={!audio}
+              onClick={() =>
+                listen(
+                  Math.max(
+                    0,
+                    (selected.actualStartSec ?? selected.targetStartSec) - 0.2,
+                  ),
+                  Math.max(selected.targetEndSec, selected.actualEndSec ?? 0) +
+                    0.2,
+                )
+              }
+            >
+              <span aria-hidden="true">▶</span> Listen to {selected.kind === "rest" ? "rest" : "note"}
+            </button>
+          </div>
         </div>
       )}
       {insights && (category === "all" || category === "dynamics") && (
         <SignalChart
-          label="Recorded loudness · dBFS"
+          label="Loudness in this measure"
+          description={loudnessGuidance}
+          baseline={typicalLoudness}
+          loudness
+          rest={selected.kind === "rest" && hasReference ? { start: selected.targetStartSec, end: selected.targetEndSec } : undefined}
           points={insights.loudness
             .filter((p) => p.timeSec >= start && p.timeSec <= end)
             .map((p) => ({ x: p.timeSec, y: p.db }))}
@@ -933,17 +965,19 @@ export function PerformanceReview({
         <div className="rr-tempo">
           {insights.tempo
             .filter((t) => t.measure === measure)
-            .map((t) => (
-              <p key={t.measure}>
-                <strong>{Math.round(t.bpm)} BPM</strong>
-                <span>
-                  Score: {Math.round(t.targetBpm)} BPM ·{" "}
-                  {Math.abs(t.deviationPercent).toFixed(1)}%{" "}
-                  {t.deviationPercent >= 0 ? "faster" : "slower"}. Tempo is
-                  descriptive, not an automatic mistake.
-                </span>
-              </p>
-            ))}
+            .map((t) => {
+              const played = Math.round(t.bpm);
+              const target = Math.round(t.targetBpm);
+              const difference = played - target;
+              return <section key={t.measure} className="rr-tempoCard">
+                <h4>Tempo in measure {t.measure}</h4>
+                <dl>
+                  <div><dt>You played</dt><dd>{played} BPM</dd></div>
+                  <div><dt>Score tempo</dt><dd>{target} BPM</dd></div>
+                  <div><dt>Comparison</dt><dd>{difference === 0 ? "Matched score tempo" : `${Math.abs(difference)} BPM ${difference < 0 ? "slower" : "faster"}`}</dd></div>
+                </dl>
+              </section>;
+            })}
         </div>
       )}
       {(category === "all" || category === "rhythm") &&
@@ -957,26 +991,32 @@ export function PerformanceReview({
       {!!measureFindings.length && (
         <details className={styles.findingList}>
           <summary>
-            All findings in this measure ({measureFindings.length})
+            Findings in measure {measure}
           </summary>
-          {measureFindings.map((f, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                if (f.expectedId) setSelectedId(f.expectedId);
-                else
-                  void listen(
-                    Math.max(0, f.startSec - 0.2),
-                    (f.endSec ?? f.startSec + 0.3) + 0.2,
-                  );
-              }}
-            >
-              <span>
-                {f.startSec.toFixed(2)}s · {f.kind.replaceAll("_", " ")}
-              </span>
-              <p>{f.message}</p>
-            </button>
-          ))}
+          {measureFindings.map((f, i) => {
+            const event = current.find((e) => e.expectedId === f.expectedId);
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!event && !audio}
+                onClick={() => {
+                  if (event) setSelectedId(event.expectedId);
+                  else
+                    void listen(
+                      Math.max(0, f.startSec - 0.2),
+                      (f.endSec ?? f.startSec + 0.3) + 0.2,
+                    );
+                }}
+              >
+                <span className="rr-findingRowHeading">
+                  <strong>{findingTitle(f.kind)}</strong>
+                  <span className="rr-findingLocation">{f.beat !== undefined ? `Beat ${number(f.beat)}` : `${f.startSec.toFixed(2)} s`}</span>
+                </span>
+                <span className="rr-findingRowDescription">{findingMessage(f, event?.kind === "rest")}</span>
+              </button>
+            );
+          })}
         </details>
       )}
       {previous && (
@@ -1008,7 +1048,7 @@ export function PerformanceReview({
       )}
       <p className={styles.footnote}>
         {(category === "all" || category === "rhythm") &&
-          "Widths show duration; horizontal shifts show early or late starts. "}
+          "Bar width shows duration. Position shows when the sound starts. "}
         {hasReference
           ? "Written values come from the score."
           : "No score supplied; note values and correctness are not inferred."}{" "}
@@ -1052,19 +1092,31 @@ function SignalChart({
   label,
   points,
   zero = false,
+  description,
+  baseline,
+  loudness = false,
+  rest,
 }: {
   label: string;
   points: { x: number; y: number }[];
   zero?: boolean;
+  description?: string;
+  baseline?: number;
+  loudness?: boolean;
+  rest?: { start: number; end: number };
 }) {
   if (points.length < 2) return null;
   const minX = points[0].x,
     maxX = points.at(-1)!.x;
-  const minY = Math.min(zero ? -50 : -60, ...points.map((p) => p.y)),
-    maxY = Math.max(zero ? 50 : -10, ...points.map((p) => p.y));
+  const reference = zero ? 0 : baseline;
+  const levels = [...points.map((p) => p.y), ...(reference === undefined ? [] : [reference])];
+  const minY = Math.min(zero ? -50 : -60, ...levels),
+    maxY = Math.max(zero ? 50 : -10, ...levels);
   const px = (x: number) =>
     44 + ((x - minX) / Math.max(0.01, maxX - minX)) * 708;
   const py = (y: number) => 16 + ((maxY - y) / Math.max(1, maxY - minY)) * 68;
+  const restStart = rest ? Math.max(minX, rest.start) : minX;
+  const restEnd = rest ? Math.min(maxX, rest.end) : minX;
   return (
     <figure className="rr-signal">
       <figcaption>
@@ -1073,20 +1125,26 @@ function SignalChart({
           {minX.toFixed(2)}–{maxX.toFixed(2)}s
         </span>
       </figcaption>
+      {description && <p>{description}</p>}
+      {loudness && <div className="rr-signalLegend">
+        <span className="rr-loudness-recorded">Your recording · dBFS</span>
+        {baseline !== undefined && <span className="rr-loudness-baseline">Typical note level · {Math.round(baseline)} dBFS</span>}
+      </div>}
       <svg
         viewBox="0 0 768 102"
         role="img"
         aria-label={label}
         preserveAspectRatio="none"
       >
+        {restEnd > restStart && <rect x={px(restStart)} y="16" width={px(restEnd) - px(restStart)} height="68" className="rr-restWindow" />}
         <text x="0" y="20">
           {Math.round(maxY)}
         </text>
         <text x="0" y="86">
           {Math.round(minY)}
         </text>
-        {zero && (
-          <line x1="44" x2="752" y1={py(0)} y2={py(0)} className="rr-zero" />
+        {reference !== undefined && (
+          <line x1="44" x2="752" y1={py(reference)} y2={py(reference)} className="rr-zero" />
         )}
         <polyline
           points={points.map((p) => `${px(p.x)},${py(p.y)}`).join(" ")}
