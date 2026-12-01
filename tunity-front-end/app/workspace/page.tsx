@@ -7,7 +7,6 @@ import { PerformanceReview } from "@/components/rhythm/rhythm-review";
 import { useAuth } from "@/components/auth-provider";
 import { useBandAccount } from "@/components/accounts/account-provider";
 import { useAudio } from "@/components/audio/audio-provider";
-import { AudioLibrary } from "@/components/audio/audio-library";
 import { SheetPicker } from "@/components/audio/sheet-music";
 import { AUDIO_ACCEPT, AUDIO_LIMIT_LABEL, validateAudioInfo } from "@/lib/audio-model";
 import { type SheetChoice } from "@/lib/sheet-model";
@@ -119,13 +118,10 @@ export default function Home() {
   const [view, setView] = useState("Home");
   const [semester, setSemester] = useState("All");
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("recent");
-  const [showFilters, setShowFilters] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [modal, setModal] = useState<"upload" | "project" | "account" | "etude" | "piece" | "study" | null>(null);
   const [selected, setSelected] = useState<Project | null>(null);
   const [sheet, setSheet] = useState<SheetChoice>({ kind: "none" });
-  const [runAnalysis, setRunAnalysis] = useState(false);
   const { upload: uploadAudio, loading: libraryLoading, error: libraryError } = useAudio();
   const [audio, setAudio] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
@@ -201,7 +197,6 @@ export default function Home() {
     setAudio(null);
     setReference(withReference?.file ?? null);
     setPreset(withReference ?? null);
-    setRunAnalysis(!!withReference);
     if (withReference) setPrompt(`${withReference.title} · Take ${projects.filter((p) => p.pieceId && p.pieceId === withReference.pieceId).length + 1}`);
     setError("");
     setModal("upload");
@@ -246,8 +241,7 @@ export default function Home() {
   function chooseAudio(file?: File) {
     if (!file) return;
     try {
-      const info = validateAudioInfo(file, prompt);
-      if (info.contentType.startsWith("video/")) setRunAnalysis(false);
+      validateAudioInfo(file, prompt);
     } catch (err) {
       setAudio(null);
       setError(
@@ -269,7 +263,7 @@ export default function Home() {
       await uploadAudio(audio, prompt, sheet);
       uploaded = true;
       let data: Result | undefined;
-      if (runAnalysis && !audio.type.startsWith("video/") && !/\.(mp4|mov)$/i.test(audio.name)) {
+      if (analyzeAudio) {
         try {
           const form = new FormData();
           form.append("audio", audio);
@@ -312,7 +306,7 @@ export default function Home() {
         );
       } else {
         setModal(null);
-        if (!runAnalysis)
+        if (!analyzeAudio)
           setNotice(
             user
               ? "Recording saved to your profile."
@@ -325,7 +319,6 @@ export default function Home() {
       setPreset(null);
       setSheet({ kind: "none" });
       setPrompt("");
-      setRunAnalysis(false);
       setView("Home");
       setSemester("All");
       setSearch("");
@@ -354,8 +347,9 @@ export default function Home() {
     `${p.name} ${p.file}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
   const result = selected?.result;
+  const videoUpload = !!audio && (audio.type.startsWith("video/") || /\.(mp4|mov)$/i.test(audio.name));
+  const analyzeAudio = !!audio && !videoUpload;
 
   const developmentExamples = process.env.NODE_ENV === "development" && user && view !== "Trash"
     ? [
@@ -420,24 +414,22 @@ export default function Home() {
           <h1 id="welcome-heading">Welcome! Upload files and ask away!</h1>
           <p>A space for your sound. A little clarity for your next take.</p>
 
-          <form className="prompt-bar" onSubmit={e => { e.preventDefault(); openUpload(); }}>
-            <Icon name="music" />
-            <input aria-label="New project name or practice goal"
-              placeholder="What are you working on today?" value={prompt}
-              maxLength={100} onChange={e => setPrompt(e.target.value)} />
-            <button type="submit" aria-label="Upload a recording"><Icon name="plus" size={29} /></button>
+          <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); setView("Home"); }}>
+            <Icon name="search" />
+            <input aria-label="Search your projects"
+              placeholder="Search your projects…" value={search}
+              maxLength={100} onChange={e => { setSearch(e.target.value); setView("Home"); }} />
+            {search && <button type="button" aria-label="Clear project search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
           </form>
 
           <div className="hero-footer">
-            <span>Record. Reflect. Find your rhythm.</span>
             <div className="hero-actions">
-              <button className="generate-project" onClick={generatePractice}><Icon name="spark" size={15} /> Generate practice</button>
-              <button onClick={() => openUpload()}>Upload a recording <Icon name="arrow" size={16} /></button>
+              <button className="generate-project" onClick={generatePractice}><Icon name="spark" size={20} /> Generate Practice</button>
+              <button className="hero-upload" onClick={() => openUpload()}>Upload Recording <Icon name="arrow" size={20} /></button>
             </div>
           </div>
         </section>
 
-        <AudioLibrary onUpload={() => openUpload()} />
         {notice && <p className="audio-library-status" role="status">{notice}</p>}
         <section className="workspace" aria-label={view === "Pieces" ? "Practice pieces" : "Project library"}>
           {view === "Pieces" ? (
@@ -455,14 +447,6 @@ export default function Home() {
                 <span>{displayedCount.toString().padStart(2, "0")}</span>
               </h2>
             </div>
-            <div className="section-actions">
-              <button className="new-project generate-project" onClick={generatePractice}>
-                <Icon name="spark" size={17} /> Generate practice
-              </button>
-              <button className="new-project" onClick={() => openUpload()}>
-                <Icon name="plus" size={17} /> New project
-              </button>
-            </div>
           </div>
 
           <div className="toolbar">
@@ -472,33 +456,8 @@ export default function Home() {
                   aria-pressed={semester === s} onClick={() => setSemester(s)}>{s}</button>
               ))}
             </div>
-            <div className="search-tools">
-              <label className="search-box">
-                <Icon name="search" size={17} />
-                <input aria-label="Search projects" placeholder="Search projects"
-                  value={search} onChange={e => setSearch(e.target.value)} />
-                {search && (
-                  <button aria-label="Clear search" onClick={() => setSearch("")}>
-                    <Icon name="close" size={14} />
-                  </button>
-                )}
-              </label>
-              <button className={`filter-button ${showFilters ? "on" : ""}`}
-                aria-label="Sort projects" aria-expanded={showFilters}
-                onClick={() => setShowFilters(!showFilters)}><Icon name="sliders" /></button>
-            </div>
           </div>
 
-          {showFilters && (
-            <div className="filter-row">
-              <label>Sort by{" "}
-                <select value={sort} onChange={e => setSort(e.target.value)}>
-                  <option value="recent">Recently added</option>
-                  <option value="name">Project name (A–Z)</option>
-                </select>
-              </label>
-            </div>
-          )}
 
           <div className="library-meta">
             <span>{view === "Trash" ? "Restore a project whenever you’re ready." : "A new perspective on every performance."}</span>
@@ -565,23 +524,10 @@ export default function Home() {
 
           {modal === "upload" && (
             <form className="upload-form" onSubmit={analyze}>
-              <span className="eyebrow">MAKE ROOM FOR PROGRESS</span>
-              <h2 id="dialog-title">Let’s hear it.</h2>
-              <p className="dialog-intro">
-                Upload short audio or video. Signed-in uploads save to your
-                shared band account.
-              </p>
-
-              <label className="field-label">
-                Project name
-                <input
-                  value={prompt}
-                  maxLength={100}
-                  disabled={busy}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="e.g. Autumn recital · Take 4"
-                />
-              </label>
+              <header className="practice-form-heading">
+                <span className="practice-form-mark" aria-hidden="true">♫</span>
+                <h2 id="dialog-title">Upload recording</h2>
+              </header>
 
               <button
                 type="button"
@@ -594,85 +540,83 @@ export default function Home() {
                   if (!busy) chooseAudio(e.dataTransfer.files[0]);
                 }}
               >
-                <span className="upload-icon">
-                  <Icon name={audio ? "check" : "upload"} size={26} />
+                <span className="upload-drop-mark" aria-hidden="true">
+                  <Icon name={audio ? "check" : "upload"} size={22} />
                 </span>
-                <strong>{audio ? audio.name : "Drop a recording here"}</strong>
-                <span>
-                  {audio
-                    ? `${(audio.size / 1024 / 1024).toFixed(2)} MB · Click to replace`
-                    : "or click to browse · audio, MP4, MOV, WebM"}
+                <span className="upload-drop-copy">
+                  <strong>{audio ? audio.name : "Drop your recording here"}</strong>
+                  <span>{audio ? `${Math.ceil(audio.size / 1024)} KiB` : `Audio or video up to ${AUDIO_LIMIT_LABEL}`}</span>
                 </span>
+                <span className="upload-drop-action">{audio ? "Replace file" : "Browse files"}</span>
               </button>
               <input
                 ref={audioInput}
                 type="file"
                 accept={AUDIO_ACCEPT}
-                className="sr-only"
-                aria-label="Choose recording"
+                hidden
                 disabled={busy}
                 onChange={(e) => chooseAudio(e.target.files?.[0])}
               />
 
-              <SheetPicker value={sheet} onChange={setSheet} disabled={busy} />
-              <label className="upload-help">
-                <input
-                  type="checkbox"
-                  checked={runAnalysis}
-                  disabled={busy || (!!audio && (audio.type.startsWith("video/") || /\.(mp4|mov)$/i.test(audio.name)))}
-                  onChange={(e) => setRunAnalysis(e.target.checked)}
-                />{" "}
-                Analyze this performance · pitch, rhythm and expression together
-              </label>
-              <div className="upload-options">
-                <label className="field-label">
-                  Semester
-                  <select
-                    value={uploadSemester}
-                    disabled={busy}
-                    onChange={(e) => setUploadSemester(e.target.value)}
-                  >
-                    {semesters.slice(1).map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                {preset ? (
-                  <div className="field-label">
-                    Reference score
-                    <span className="reference-chip">
-                      <span>♪ {preset.title}</span>
-                      <button type="button" className="text-button" disabled={busy}
-                        onClick={() => { setPreset(null); setReference(null); }}>Change</button>
-                    </span>
-                  </div>
-                ) : (
+              <section className="practice-form-settings" aria-labelledby="upload-details-title">
+                <h3 id="upload-details-title">Recording details</h3>
+                <div className="upload-options">
                   <label className="field-label">
-                    Reference score <span className="optional">optional</span>
-                    <input
-                      type="file"
-                      accept=".json,.xml,.musicxml,.mxl"
-                      disabled={busy || !runAnalysis}
-                      onChange={(e) => setReference(e.target.files?.[0] || null)}
-                    />
+                    Project name
+                    <input value={prompt} maxLength={100} disabled={busy}
+                      onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Autumn recital · Take 4" />
                   </label>
-                )}
-              </div>
-              {isScoreFile(reference) && (
+                  <label className="field-label">
+                    Semester
+                    <select
+                      value={uploadSemester}
+                      disabled={busy}
+                      onChange={(e) => setUploadSemester(e.target.value)}
+                    >
+                      {semesters.slice(1).map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="upload-score-options">
+                  <SheetPicker value={sheet} onChange={setSheet} disabled={busy} />
+                  {!videoUpload && <div className="upload-reference">
+                    {preset ? (
+                      <div className="field-label">
+                        Reference score
+                        <span className="reference-chip">
+                          <span>♪ {preset.title}</span>
+                          <button type="button" className="text-button" disabled={busy}
+                            onClick={() => { setPreset(null); setReference(null); }}>Change</button>
+                        </span>
+                      </div>
+                    ) : (
+                      <label className="field-label">
+                        Reference score (optional)
+                        <input
+                          type="file"
+                          accept=".json,.xml,.musicxml,.mxl"
+                          disabled={busy}
+                          onChange={(e) => setReference(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    )}
+                  </div>}
+                </div>
+              </section>
+              {!videoUpload && isScoreFile(reference) && (
                 <p className="upload-help study-link">
                   <button type="button" className="text-button" disabled={busy}
                     onClick={() => {
                       const piece = pieces.find((p) => p.id === preset?.pieceId);
                       openStudy({ file: reference!, title: preset?.title || prompt.trim() || reference!.name.replace(/\.[^.]+$/, ""), pieceId: piece?.id }, true);
                     }}>
-                    <Icon name="spark" size={14} /> Get a study guide before recording: hard passages, breathing points and a starting tempo
+                    <Icon name="spark" size={14} /> Get a study guide
                   </button>
                 </p>
               )}
 
-              <p className="upload-help">
-                Audio or video, up to {AUDIO_LIMIT_LABEL}. Analysis accepts audio and an optional reviewed MusicXML, MXL or JSON score. PDF uploads are saved for viewing; their notes are not automatically extracted here.
-              </p>
               {error && (
                 <p className="error-message" role="alert">
                   {error}
@@ -689,33 +633,31 @@ export default function Home() {
                   Loading your recording slots…
                 </p>
               )}
-              <button
-                type="submit"
-                className="primary-button full-width"
-                disabled={
-                  !audio ||
-                  busy ||
-                  authLoading ||
-                  libraryLoading ||
-                  (!!user && !!libraryError)
-                }
-              >
-                {busy ? (
-                  <>
-                    <span className="spinner" /> Uploading your recording…
-                  </>
-                ) : (
-                  <>
-                    {user ? "Save to my band" : "Save to my band"}{" "}
-                    <Icon name="arrow" size={18} />
-                  </>
-                )}
-              </button>
-              <p className="privacy-note" role="status">
-                {busy
-                  ? "Saving your file; optional model analysis can take up to 3 minutes. Keep this tab open."
-                  : "Recordings and sheet music are saved to your shared band account. Analysis results and practice pieces are saved in this browser."}
-              </p>
+              <div className="practice-form-footer">
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={
+                    !audio ||
+                    busy ||
+                    authLoading ||
+                    libraryLoading ||
+                    (!!user && !!libraryError)
+                  }
+                >
+                  {busy ? (
+                    <>
+                      <span className="spinner" /> Uploading your recording…
+                    </>
+                  ) : (
+                    <>
+                      {analyzeAudio ? "Save and analyze" : "Save recording"}{" "}
+                      <Icon name="arrow" size={18} />
+                    </>
+                  )}
+                </button>
+              </div>
+              {busy && analyzeAudio && <p className="privacy-note" role="status">Analysis can take up to 3 minutes. Keep this tab open.</p>}
             </form>
           )}
 
@@ -750,7 +692,7 @@ export default function Home() {
                     onRetry={() => {
                       const piece = pieces.find((p) => p.id === selected.pieceId);
                       if (piece) openUpload({ file: pieceFile(piece), title: piece.title, pieceId: piece.id });
-                      else { openUpload(); setPrompt(selected.name); setRunAnalysis(true); }
+                      else { openUpload(); setPrompt(selected.name); }
                     }}/>
 
                   {!selected.sample && (
