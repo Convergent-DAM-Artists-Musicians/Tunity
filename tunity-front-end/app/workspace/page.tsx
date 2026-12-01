@@ -9,6 +9,7 @@ import { useBandAccount } from "@/components/accounts/account-provider";
 import { useAudio } from "@/components/audio/audio-provider";
 import { AudioLibrary } from "@/components/audio/audio-library";
 import { SheetPicker } from "@/components/audio/sheet-music";
+import { PdfScoreReview, type PdfSource } from "@/components/audio/pdf-score-review";
 import { AUDIO_ACCEPT, AUDIO_LIMIT_LABEL, validateAudioInfo } from "@/lib/audio-model";
 import { type SheetChoice } from "@/lib/sheet-model";
 import { loadProfile } from "@/lib/profile";
@@ -126,9 +127,11 @@ export default function Home() {
   const [selected, setSelected] = useState<Project | null>(null);
   const [sheet, setSheet] = useState<SheetChoice>({ kind: "none" });
   const [runAnalysis, setRunAnalysis] = useState(false);
-  const { upload: uploadAudio, loading: libraryLoading, error: libraryError } = useAudio();
+  const { upload: uploadAudio, loading: libraryLoading, error: libraryError, sheets } = useAudio();
   const [audio, setAudio] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
+  const [pdfReference, setPdfReference] = useState<File | null>(null);
+  const [pdfProcessing, setPdfProcessing] = useState(false);
   const [uploadSemester, setUploadSemester] = useState("Fall ’26");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,6 +149,10 @@ export default function Home() {
   const [studyFromUpload, setStudyFromUpload] = useState(false);
   const [studyCache, setStudyCache] = useState<Record<string, Guide>>({});
   const [instrument, setInstrument] = useState(instrumentForProfile());
+  const savedPdf = sheet.kind === "existing" ? sheets.find(s => s.key === sheet.key) : undefined;
+  const pdfSource: PdfSource | null = sheet.kind === "new" && sheet.file
+    ? { key: `new:${studyKey(sheet.file)}`, name: sheet.file.name, file: sheet.file }
+    : savedPdf ? { key: `saved:${savedPdf.key}`, name: savedPdf.name, url: savedPdf.url } : null;
 
   useEffect(() => {
     if (modal && !dialog.current?.open) dialog.current?.showModal();
@@ -200,6 +207,7 @@ export default function Home() {
     setSheet({ kind: "none" });
     setAudio(null);
     setReference(withReference?.file ?? null);
+    setPdfReference(null);
     setPreset(withReference ?? null);
     setRunAnalysis(!!withReference);
     if (withReference) setPrompt(`${withReference.title} · Take ${projects.filter((p) => p.pieceId && p.pieceId === withReference.pieceId).length + 1}`);
@@ -281,7 +289,10 @@ export default function Home() {
 
   async function analyze(event: React.FormEvent) {
     event.preventDefault();
-    if (!audio || busy || authLoading) return;
+    if (!audio || busy || authLoading || pdfProcessing) return;
+    if (runAnalysis && sheet.kind !== "none" && !pdfReference && !reference) {
+      setError("Recognize and review your PDF first, or choose a reviewed MusicXML/MXL/JSON comparison score."); return;
+    }
     setBusy(true);
     setError("");
     let uploaded = false;
@@ -293,7 +304,8 @@ export default function Home() {
         try {
           const form = new FormData();
           form.append("audio", audio);
-          if (reference) form.append("reference", reference);
+          const comparisonScore = pdfReference ?? reference;
+          if (comparisonScore) form.append("reference", comparisonScore);
           const response = await fetch("/api/analyze", {
             method: "POST",
             headers: { authorization: `Bearer ${await getFirebaseAuth().currentUser!.getIdToken()}` },
@@ -342,6 +354,7 @@ export default function Home() {
 
       setAudio(null);
       setReference(null);
+      setPdfReference(null);
       setPreset(null);
       setSheet({ kind: "none" });
       setPrompt("");
@@ -634,16 +647,19 @@ export default function Home() {
                 onChange={(e) => chooseAudio(e.target.files?.[0])}
               />
 
-              <SheetPicker value={sheet} onChange={setSheet} disabled={busy} />
+              <SheetPicker value={sheet} onChange={value => { setSheet(value); setPdfReference(null); }} disabled={busy || pdfProcessing} />
               <label className="upload-help">
                 <input
                   type="checkbox"
                   checked={runAnalysis}
-                  disabled={busy || (!!audio && (audio.type.startsWith("video/") || /\.(mp4|mov)$/i.test(audio.name)))}
-                  onChange={(e) => setRunAnalysis(e.target.checked)}
+                  disabled={busy || pdfProcessing || (!!audio && (audio.type.startsWith("video/") || /\.(mp4|mov)$/i.test(audio.name)))}
+                  onChange={(e) => { setRunAnalysis(e.target.checked); setPdfReference(null); }}
                 />{" "}
                 Analyze this performance · pitch, rhythm and expression together
               </label>
+              {runAnalysis && pdfSource && <PdfScoreReview key={pdfSource.key} source={pdfSource} disabled={busy} approved={!!pdfReference}
+                onReady={setPdfReference} onBusy={setPdfProcessing} />}
+              {pdfReference && <p className="upload-help" role="status">Reviewed PDF melody ready. It will be used to compare your recording.</p>}
               <div className="upload-options">
                 <label className="field-label">
                   Semester
@@ -672,8 +688,8 @@ export default function Home() {
                     <input
                       type="file"
                       accept=".json,.xml,.musicxml,.mxl"
-                      disabled={busy || !runAnalysis}
-                      onChange={(e) => setReference(e.target.files?.[0] || null)}
+                      disabled={busy || pdfProcessing || !runAnalysis}
+                      onChange={(e) => { setReference(e.target.files?.[0] || null); setPdfReference(null); }}
                     />
                   </label>
                 )}
@@ -691,7 +707,7 @@ export default function Home() {
               )}
 
               <p className="upload-help">
-                Audio or video, up to {AUDIO_LIMIT_LABEL}. Analysis accepts audio and an optional reviewed MusicXML, MXL or JSON score. PDF uploads are saved for viewing; their notes are not automatically extracted here.
+                Audio or video, up to {AUDIO_LIMIT_LABEL}. For PDF sheet music, recognize and review the melody above before analysis. You can also choose a reviewed MusicXML, MXL or JSON comparison score.
               </p>
               {error && (
                 <p className="error-message" role="alert">
@@ -715,6 +731,7 @@ export default function Home() {
                 disabled={
                   !audio ||
                   busy ||
+                  pdfProcessing ||
                   authLoading ||
                   libraryLoading ||
                   (!!user && !!libraryError)

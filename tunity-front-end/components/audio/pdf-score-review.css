@@ -1,0 +1,12 @@
+.pdf-review { margin: 18px 0; padding: 16px; border: 1px solid #665044; border-radius: 10px; color: #edddd0; }
+.pdf-review h3 { margin: 0 0 10px; font-size: 16px; }
+.pdf-review p, .pdf-review details { font-size: 13px; line-height: 1.5; margin: 10px 0; }
+.pdf-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pdf-settings label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.pdf-settings input, .pdf-settings select { width: 100%; box-sizing: border-box; background: #241e1a; color: #f0dfd0; border: 1px solid #786354; padding: 9px; border-radius: 5px; }
+.pdf-note-list { max-height: 220px; overflow: auto; border: 1px solid #665044; margin: 12px 0; }
+.pdf-note-list table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.pdf-note-list th, .pdf-note-list td { padding: 8px; border-bottom: 1px solid #514236; }
+.pdf-note-list th { position: sticky; top: 0; background: #30271f; }
+.pdf-confirm { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.pdf-confirm input { margin-top: 4px; flex-shrink: 0; }

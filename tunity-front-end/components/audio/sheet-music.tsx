@@ -32,7 +32,7 @@ export function SheetPicker({ value, onChange, disabled }: {
       </select>
     </label>}
     <p className="upload-help">PDFs up to 500 KiB · reusable across recordings · sheet music optional</p>
-    <p className="upload-help">Stored for viewing only · MXL conversion and analysis are not run here</p>
+    <p className="upload-help">Enable performance analysis to recognize this PDF and review its notes before comparing your recording.</p>
     {sheetsLoading && <p role="status">Loading sheet music…</p>}
     {sheetsError && <p role="alert" className="error-message">{sheetsError}</p>}
   </fieldset>;
