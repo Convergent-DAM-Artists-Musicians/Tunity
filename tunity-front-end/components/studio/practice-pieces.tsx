@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { PracticePiece } from "@/lib/studio/types";
-import { ScorePlayer } from "./score-player";
+import { PracticePlayback, ScorePlayer } from "./score-player";
 import { ScoreView } from "./score-view";
 import "./studio.css";
 
@@ -114,7 +114,7 @@ export function PieceDetail({ piece, takes, collections, onRecord, onStudy, onUp
     <div className="piece-detail">
       <span className="eyebrow">{piece.source === "etude" ? "AI ETUDE" : "SAVED SCORE"} · {piece.collection}</span>
       <h2 id="dialog-title">{piece.title}</h2>
-      {piece.description && <p className="dialog-intro">{piece.description}</p>}
+      {piece.source !== "etude" && piece.description && <p className="dialog-intro">{piece.description}</p>}
       <div className="piece-facts">
         {piece.instrument && <span>{piece.instrument}</span>}
         {piece.keyName && <span>{piece.keyName}</span>}
@@ -122,8 +122,9 @@ export function PieceDetail({ piece, takes, collections, onRecord, onStudy, onUp
         <span>{piece.reference.measures.length} measures</span>
       </div>
       <ScoreView key={piece.id} xml={piece.xml} label={`${piece.title} notation`} />
-      <ScorePlayer score={piece.reference} />
-      {!!piece.tips?.length && <ul className="piece-tips">{piece.tips.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+      {piece.source === "etude" || !!piece.tips?.length
+        ? <PracticePlayback score={piece.reference} tips={piece.tips} />
+        : <ScorePlayer score={piece.reference} />}
       <div className="studio-actions">
         <button className="primary-button" onClick={onRecord}>Record this piece →</button>
         <button className="secondary-button" onClick={onStudy}>{piece.study ? "Open study guide" : "Get a study guide"}</button>

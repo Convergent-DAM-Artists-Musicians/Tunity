@@ -15,12 +15,11 @@ type Props = {
   onCoach: (coach: CoachResult) => void;
   onChat: (chat: TakeMessage[]) => void;
   onFocus: (focus: FocusRequest) => void;
-  onEtude?: (weaknesses: string[]) => void;
   className?: string;
 };
 
 /** AI coach summary and Ask This Take chat, grounded in one analysis result. */
-export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, onFocus, onEtude, className = "" }: Props) {
+export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, onFocus, className = "" }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(true);
@@ -47,15 +46,11 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const weaknesses = (coach?.targets ?? []).map((t) =>
-    `${CATEGORY_LABELS[t.category] ?? t.category}: ${t.observation}${t.evidence.length ? ` (${t.evidence.map((e) => e.message ?? e.label).slice(0, 2).join("; ")})` : ""}`);
-
   return (
     <section className={`studio-panel coach-panel ${expanded ? "" : "coach-collapsed"} ${className}`} aria-labelledby="coach-heading">
       <div className="studio-panel-heading">
         <div>
-          <span className="studio-eyebrow">AI COACH · FROM THIS ANALYSIS</span>
-          <h3 id="coach-heading">Practice focus</h3>
+          <h3 id="coach-heading">Coach</h3>
         </div>
         <div className="coach-heading-actions">
           {expanded && (
@@ -69,7 +64,7 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
             aria-controls={detailsId}
             onClick={() => setExpanded((value) => !value)}
           >
-            {expanded ? "Hide moves" : "Show moves"}
+            {expanded ? "Collapse" : "Expand"}
             <span aria-hidden="true">{expanded ? "−" : "+"}</span>
           </button>
         </div>
@@ -80,7 +75,7 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
         {coach && !loading && (
           <>
             <p className="coach-summary">{coach.summary}</p>
-            {coach.reliability && <p className="studio-caution">{coach.reliability}</p>}
+            {coach.reliability && <details className="coach-reliability"><summary>Analysis limitations</summary><p className="studio-caution">{coach.reliability}</p></details>}
             <ol className="coach-targets">
               {coach.targets.slice(0, 2).map((t, i) => {
                 const first = t.evidence.find((e) => e.measure !== undefined || e.startSec !== undefined);
@@ -114,20 +109,18 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
               })}
             </ol>
             {!coach.targets.length && coach.encouragement && <p className="coach-encouragement">{coach.encouragement}</p>}
-            {onEtude && !!coach.targets.length && (
-              <button className="studio-text-button coach-etude" onClick={() => onEtude(weaknesses)}>
-                Create a practice etude ✦
-              </button>
-            )}
           </>
         )}
       </div>
-      <AskTake title={title} result={result} chat={chat} onChat={onChat} onFocus={onFocus} />
+      <details className="coach-chat-details">
+        <summary>Ask the coach</summary>
+        <AskTake title={title} result={result} chat={chat} onChat={onChat} onFocus={onFocus} />
+      </details>
     </section>
   );
 }
 
-const SUGGESTIONS = ["What should I fix first?", "Was my timing steady?", "Which notes were out of tune?", "Which measure improved the most?"];
+const SUGGESTIONS = ["What should I fix first?", "Was my timing steady?"];
 
 export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "title" | "result" | "onChat" | "onFocus"> & { chat: TakeMessage[] }) {
   const [question, setQuestion] = useState("");
@@ -159,11 +152,10 @@ export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "t
   return (
     <div className="ask-take">
       <div className="ask-heading">
-        <h4>Ask this take</h4>
+        <h4>Ask about this recording</h4>
         {!!chat.length && <button className="studio-text-button" disabled={busy} onClick={() => onChat([])}>Clear</button>}
       </div>
       <div className="ask-log" ref={log} aria-live="polite">
-        {!chat.length && <p className="studio-muted">Answers use only this recording’s analysis and link to the measures they mention.</p>}
         {chat.map((m, i) => (
           <div key={i} className={`ask-message ${m.role}`}>
             <p>{m.content}</p>

@@ -4,6 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import type { CompactScore } from "@/lib/studio/score";
 import { playNotes } from "@/lib/studio/synth";
 
+export function PracticePlayback({ score, tips }: { score: CompactScore; tips?: string[] }) {
+  return (
+    <section className="etude-practice-panel" aria-label="Playback and practice notes">
+      <ScorePlayer score={score} />
+      {!!tips?.length && (
+        <div className="etude-tips">
+          <strong>Practice notes</strong>
+          <ul className="piece-tips">{tips.map((tip, index) => <li key={index}>{tip}</li>)}</ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Plays a score (or a measure range) with speed and count-in controls. */
 export function ScorePlayer({ score, from, to, label = "Hear it", compact = false }: {
   score: CompactScore; from?: string; to?: string; label?: string; compact?: boolean;

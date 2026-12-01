@@ -2,6 +2,7 @@ import { aiRoute, readJson, text } from "@/lib/server/ai-route";
 import { AiError, structured } from "@/lib/server/openai";
 import { readResult } from "@/lib/studio/analysis";
 import { comparable, compareTakes, comparisonDigest, type ComparedFinding } from "@/lib/studio/compare";
+import { pitchName } from "@/lib/studio/score";
 import type { ComparisonRef } from "@/lib/studio/types";
 
 export const maxDuration = 120;
@@ -44,8 +45,9 @@ export async function POST(request: Request) {
 Use only the supplied comparison JSON. Never invent numbers or measures; quote metrics exactly as given.
 Cite refs exactly as given: R# (resolved since the earlier take), P# (still present), N# (new in the later take), M:<id> (metrics).
 Finding counts can change with tempo and detection confidence; prefer per-note metrics and repeated measures over single flags.
+For a pitch finding with note data, name the measure, beat, expected concert pitch, and what changed between takes. A nearest note describes detected pitch, not the player's intent. Distinguish offset from the score (sharp or flat) from drift within a held note (up or down). Treat missing readings as unavailable.
 Give at most four improvements and four remaining issues, each under 35 words.` },
-        { role: "user", content: JSON.stringify(comparisonDigest(comparison, beforeName, afterName)) },
+        { role: "user", content: JSON.stringify(comparisonDigest(comparison, beforeName, afterName, pitchName)) },
       ],
     });
     const lookup = new Map<string, ComparedFinding & { side: "before" | "after" }>();

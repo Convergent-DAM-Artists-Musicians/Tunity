@@ -47,6 +47,7 @@ export type ReviewFocus = {
   startSec?: number;
   endSec?: number;
   loop?: boolean;
+  showDetail?: boolean;
   nonce: number;
 };
 
