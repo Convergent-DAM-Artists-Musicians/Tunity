@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { HeroStaff, Logo } from "@/components/brand";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { PerformanceReview } from "@/components/rhythm/rhythm-review";
 import { useAuth } from "@/components/auth-provider";
@@ -14,12 +16,18 @@ import { type SheetChoice } from "@/lib/sheet-model";
 import { loadProfile } from "@/lib/profile";
 import { type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { cleanNotes } from "@/lib/studio/compare";
-import { instrumentForProfile } from "@/lib/studio/etude";
-import { listStudio, putStudio } from "@/lib/studio/studio-db";
+import { INSTRUMENTS, instrumentForProfile } from "@/lib/studio/etude";
+import { deleteStudio, listStudio, putStudio } from "@/lib/studio/studio-db";
 import type { CoachResult, EtudeResult, PracticePiece, StudyGuide as Guide, StudySource, TakeMessage } from "@/lib/studio/types";
 import { CoachPanel } from "@/components/studio/coach-panel";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
-import { EtudeWriter } from "@/components/studio/etude-writer";
+import { TakeNavigation, type TakeView } from "@/components/studio/take-navigation";
+import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
+import { ClipLibrary, LibrarySearch, type PickedMoment, type PracticeSeed } from "@/components/search/library-search";
+import { clipFromMoment, sameRange, type Clip } from "@/lib/search/clips";
+import { EXAMPLES as SEARCH_EXAMPLES } from "@/lib/search/parse";
+import type { LibraryTake } from "@/lib/search/library";
+import type { AnalysisResult as SampleResult } from "@/lib/studio/analysis";
 import { etudePiece } from "@/components/studio/session-practice";
 import { StudyGuide } from "@/components/studio/study-guide";
 import { PieceDetail, PracticePieces } from "@/components/studio/practice-pieces";
@@ -80,19 +88,6 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   );
 }
 
-function Brand() {
-  return (
-    <span className="brand">
-      <svg viewBox="0 0 40 45" fill="none" aria-hidden="true">
-        <path d="M8 5c12 0 8 18 13 25 3 4 8 3 8-2V15l6-2v19c0 13-20 12-22 1L9 13 4 9Z"
-          stroke="currentColor" strokeWidth="1.4" />
-        <path d="m18 10 12 7M19 15l11 7M21 21l9 6" stroke="currentColor" />
-      </svg>
-      <span>Tunity</span>
-    </span>
-  );
-}
-
 const semesters = ["All", "Fall ’26", "Spring ’25"];
 
 const seeds: Project[] = [
@@ -140,11 +135,19 @@ export default function Home() {
   const [selectedPiece, setSelectedPiece] = useState<PracticePiece | null>(null);
   const [preset, setPreset] = useState<ReferencePreset | null>(null);
   const [focus, setFocus] = useState<ReviewFocus>();
+  const [takeView, setTakeView] = useState<TakeView>("chat");
   const [comparisonVersion, setComparisonVersion] = useState(0);
   const [studySource, setStudySource] = useState<StudySource | null>(null);
   const [studyFromUpload, setStudyFromUpload] = useState(false);
   const [studyCache, setStudyCache] = useState<Record<string, Guide>>({});
   const [instrument, setInstrument] = useState(instrumentForProfile());
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [searchRequest, setSearchRequest] = useState<{ text: string; nonce: number }>();
+  const [etudeSeed, setEtudeSeed] = useState<EtudeSeed>();
+  const [etudeKey, setEtudeKey] = useState(0);
+  const [samples, setSamples] = useState<{ id: string; title: string; result: SampleResult }[]>();
+  const audioUrls = useRef(new Map<string, string>());
+  const router = useRouter();
   const savedPdf = sheet.kind === "existing" ? sheets.find(s => s.key === sheet.key) : undefined;
   const pdfSource: PdfSource | null = sheet.kind === "new" && sheet.file
     ? { key: `new:${studyKey(sheet.file)}`, name: sheet.file.name, file: sheet.file }
@@ -158,6 +161,7 @@ export default function Home() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    listStudio<Clip>("clips", user.uid).then((saved) => { if (active) setClips(saved); }).catch(() => {});
     Promise.all([listStudio<Project>("projects", user.uid), listStudio<PracticePiece>("pieces", user.uid)])
       .then(([savedProjects, savedPieces]) => {
         if (!active) return;
@@ -194,6 +198,7 @@ export default function Home() {
 
   function openProject(project: Project) {
     setSelected(project);
+    setTakeView("chat");
     setFocus(undefined);
     setModal("project");
   }
@@ -211,6 +216,8 @@ export default function Home() {
   }
 
   function generatePractice() {
+    setEtudeSeed(undefined);
+    setEtudeKey((k) => k + 1);
     setModal("etude");
   }
 
@@ -243,7 +250,84 @@ export default function Home() {
     if (studyFromUpload && reference === source.file) setPreset({ file: source.file, title: piece.title, pieceId: piece.id });
   }
 
-  const requestFocus = (f: FocusRequest) => setFocus({ ...f, nonce: Date.now() });
+  const requestFocus = (f: FocusRequest) => {
+    setTakeView("analysis");
+    setFocus({ ...f, nonce: Date.now() });
+  };
+  // Library search: every analyzed recording in this browser, plus bundled samples in development.
+  const searchable = view === "Search" || view === "Clips";
+  useEffect(() => {
+    if (!searchable || samples || process.env.NODE_ENV !== "development") return;
+    let active = true;
+    fetch("/api/dev-library").then((r) => (r.ok ? r.json() : [])).then((list) => { if (active) setSamples(list); }, () => { if (active) setSamples([]); });
+    return () => { active = false; };
+  }, [searchable, samples]);
+  useEffect(() => () => { for (const url of audioUrls.current.values()) URL.revokeObjectURL(url); }, []);
+
+  const chromatic = INSTRUMENTS.find((i) => i.name === instrument)?.chromatic ?? 0;
+  const libraryTakes: LibraryTake[] = [
+    ...projects.filter((p) => !p.sample && !p.trashed && p.result).map((p) => ({
+      id: p.id, title: p.name, createdAt: p.createdAt, dateLabel: p.date, semester: p.semester, pieceId: p.pieceId,
+      instrument, chromatic, result: p.result!,
+    })),
+    ...(samples ?? []).map((s) => ({ id: s.id, title: s.title, instrument, chromatic, result: s.result, sample: true })),
+  ];
+  const libraryReady = process.env.NODE_ENV !== "development" || samples !== undefined;
+
+  async function audioFor(takeId: string) {
+    if (/^(practice|eval):/.test(takeId)) return `/api/dev-library?audio=${encodeURIComponent(takeId)}`;
+    const cached = audioUrls.current.get(takeId);
+    if (cached) return cached;
+    const file = projects.find((p) => p.id === takeId)?.audioFile;
+    if (!file) return undefined;
+    const url = URL.createObjectURL(file);
+    audioUrls.current.set(takeId, url);
+    return url;
+  }
+
+  /** Searches inside every analyzed recording; the Home bar also filters project names while typing. */
+  function runSearch(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    setSearchRequest({ text, nonce: Date.now() });
+    setSearch("");
+    setNotice("");
+    setView("Search");
+  }
+
+  function openTake(takeId: string, range?: { startSec: number; endSec: number }) {
+    if (takeId.startsWith("practice:")) { router.push(`/dev/performance?sample=${encodeURIComponent(takeId.slice(9))}`); return; }
+    const project = projects.find((p) => p.id === takeId);
+    if (!project) { setNotice("This sample has no take page. Play its moments from the results."); return; }
+    openProject(project);
+    if (range) requestFocus({ startSec: range.startSec, endSec: range.endSec });
+  }
+
+  async function saveClips(items: PickedMoment[], collection: string, search: string) {
+    if (!user) throw new Error("Sign in to save clips.");
+    const fresh = items.filter((i) => !clips.some((c) => sameRange(c, i.moment)))
+      .map((i) => clipFromMoment(i.moment, i.hit, search, collection, user.uid));
+    await Promise.all(fresh.map((c) => putStudio("clips", c)));
+    setClips((all) => [...fresh, ...all]);
+    return fresh.length;
+  }
+
+  async function updateClip(clip: Clip) {
+    await putStudio("clips", clip);
+    setClips((all) => all.map((c) => (c.id === clip.id ? clip : c)));
+  }
+
+  async function deleteClip(clip: Clip) {
+    await deleteStudio("clips", clip.id);
+    setClips((all) => all.filter((c) => c.id !== clip.id));
+  }
+
+  function practiceFrom(seed: PracticeSeed) {
+    setEtudeSeed({ ...seed, instrument });
+    setEtudeKey((k) => k + 1);
+    setModal("etude");
+  }
+
   const pieceFile = (piece: PracticePiece) => new File([piece.file], piece.fileName, { type: piece.file.type || "application/xml" });
 
   function chooseAudio(file?: File) {
@@ -374,20 +458,24 @@ export default function Home() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <Link className="sidebar-brand" href="/workspace" aria-label="Tunity home"><Brand /></Link>
+        <Link className="sidebar-brand" href="/workspace" aria-label="Tunity home" onClick={() => { setView("Home"); setSearch(""); }}><Logo size={46} /></Link>
+        <button className="workspace-new" onClick={() => openUpload()}>New recording <Icon name="plus" size={18} /></button>
 
         <nav aria-label="Main navigation">
-          {(["Home", "Pieces", "Files", "Trash"] as const).map((item, i) => (
+          {(["Home", "Pieces", "Clips", "Files", "Trash"] as const).map((item, i) => (
             <button key={item} className={`nav-item ${view === item ? "active" : ""}`}
               aria-current={view === item ? "page" : undefined}
               onClick={() => { setView(item); setSearch(""); setNotice(""); }}>
-              <Icon name={(["home", "spark", "folder", "trash"] as const)[i]} />
-              <span>{item === "Pieces" ? "Practice pieces" : item}</span>
+              <Icon name={(["home", "spark", "music", "folder", "trash"] as const)[i]} />
+              <span>{item === "Home" ? "Projects" : item === "Pieces" ? "Practice pieces" : item}</span>
               {item === "Files" && (
                 <span className="nav-count">{projects.filter(p => !p.trashed).length}</span>
               )}
               {item === "Pieces" && (
                 <span className="nav-count">{pieces.filter(p => !p.trashed).length}</span>
+              )}
+              {item === "Clips" && clips.length > 0 && (
+                <span className="nav-count">{clips.length}</span>
               )}
             </button>
           ))}
@@ -395,11 +483,6 @@ export default function Home() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="practice-note">
-            <span className="tiny-label">A LITTLE EVERY DAY</span>
-            <p>Great sound starts<br />with showing up.</p>
-            <span className="note-line" />
-          </div>
           {authLoading ? <span className="profile-auth-loading" role="status">Checking account…</span> : user ? (
             <button className="account-button" onClick={() => { setAuthError(""); setModal("account"); }}>
               <span className="avatar"><Icon name="user" /></span>
@@ -414,26 +497,24 @@ export default function Home() {
       </aside>
 
       <main className="main-content">
-        <header className="masthead">
-          <span className="masthead-rule" /><Brand />
-          <span className="masthead-rule" />
-        </header>
+        <header className="workspace-top"><Link href="/profile"><Icon name="user" size={20} /> My Profile</Link></header>
 
         <section className="welcome" aria-labelledby="welcome-heading">
-          <div className="welcome-topline">
-            <span className="eyebrow">YOUR PRACTICE, IN TUNE</span>
-            <span className="hero-notes" aria-hidden="true">♩ ♪ ♫</span>
-          </div>
-          <h1 id="welcome-heading">Welcome! Upload files and ask away!</h1>
-          <p>A space for your sound. A little clarity for your next take.</p>
+          <div className="workspace-hero"><HeroStaff /><h1 id="welcome-heading">Welcome</h1></div>
 
-          <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); setView("Home"); }}>
+          <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); runSearch(search); }}>
             <Icon name="search" />
-            <input aria-label="Search your projects"
-              placeholder="Search your projects…" value={search}
-              maxLength={100} onChange={e => { setSearch(e.target.value); setView("Home"); }} />
-            {search && <button type="button" aria-label="Clear project search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
+            <input aria-label="Search your recordings"
+              placeholder="Ask about your recordings: “Where do I play F♯?”" value={search}
+              maxLength={300} onChange={e => { setSearch(e.target.value); if (view !== "Search") setView("Home"); }} />
+            {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
+            <button type="submit" className="prompt-send" aria-label="Search all recordings" disabled={!search.trim()}><Icon name="arrow" size={18} /></button>
           </form>
+          {view !== "Search" && (
+            <div className="prompt-suggestions" role="group" aria-label="Example searches">
+              {SEARCH_EXAMPLES.map((e) => <button type="button" key={e} onClick={() => runSearch(e)}>{e}</button>)}
+            </div>
+          )}
 
           <div className="hero-footer">
             <div className="hero-actions">
@@ -444,8 +525,15 @@ export default function Home() {
         </section>
 
         {notice && <p className="audio-library-status" role="status">{notice}</p>}
-        <section className="workspace" aria-label={view === "Pieces" ? "Practice pieces" : "Project library"}>
-          {view === "Pieces" ? (
+        <section className="workspace" aria-label={view === "Pieces" ? "Practice pieces" : view === "Search" ? "Search results" : view === "Clips" ? "Saved clips" : "Project library"}>
+          {view === "Search" ? (
+            <LibrarySearch request={searchRequest} takes={libraryTakes} ready={libraryReady} semesters={semesters.slice(1)}
+              signedIn={!!user} clips={clips} audioFor={audioFor} onSaveClips={saveClips} onOpenTake={openTake}
+              onPractice={practiceFrom} onShowClips={() => setView("Clips")} />
+          ) : view === "Clips" ? (
+            <ClipLibrary clips={clips} signedIn={!!user} audioFor={audioFor} onUpdate={updateClip} onDelete={deleteClip}
+              onOpenTake={openTake} onPractice={practiceFrom} />
+          ) : view === "Pieces" ? (
             <PracticePieces pieces={pieces}
               takeCounts={Object.fromEntries(pieces.map((p) => [p.id, projects.filter((t) => t.pieceId === p.id && !t.trashed).length]))}
               onOpen={(piece) => { setSelectedPiece(piece); setModal("piece"); }}
@@ -456,7 +544,7 @@ export default function Home() {
             <div>
               <span className="eyebrow">YOUR WORKSPACE</span>
               <h2>
-                {view === "Trash" ? "Trash" : view === "Files" ? "Your files" : "Your projects"}
+                {view === "Trash" ? "Trash" : view === "Files" ? "Your files" : "Recent"}
                 <span>{displayedCount.toString().padStart(2, "0")}</span>
               </h2>
             </div>
@@ -472,10 +560,6 @@ export default function Home() {
           </div>
 
 
-          <div className="library-meta">
-            <span>{view === "Trash" ? "Restore a project whenever you’re ready." : "A new perspective on every performance."}</span>
-            <span><i />{projects.some(p => !p.sample) ? "Session workspace" : "Sample projects"}</span>
-          </div>
           <p className="sr-only" role="status">{notice || `${displayedCount} projects shown`}</p>
 
           {displayedCount ? (
@@ -484,19 +568,18 @@ export default function Home() {
                 <Link key={example.id} className="project-card development-folder"
                   href={`/dev/performance?sample=${example.id}`}>
                   <div className="card-top">
-                    <span className="project-symbol tone-0"><Icon name="folder" size={21} /></span>
+                    <span className="project-symbol"><Icon name="folder" size={21} /></span>
                     <span className="card-arrow"><Icon name="arrow" size={17} /></span>
                   </div>
                   <h3>{example.name}</h3>
                   <div className="card-bottom"><span>Analysis &amp; recording</span><span>Sample</span></div>
-                  <div className="card-accent" />
                 </Link>
               ))}
-              {visible.map((project, i) => (
+              {visible.map((project) => (
                 <button key={project.id} className="project-card"
                   onClick={() => openProject(project)}>
                   <div className="card-top">
-                    <span className={`project-symbol tone-${i % 4}`}>
+                    <span className="project-symbol">
                       <Icon name={view === "Files" ? "music" : "folder"} size={21} />
                     </span>
                     <span className="card-arrow"><Icon name="arrow" size={17} /></span>
@@ -506,7 +589,6 @@ export default function Home() {
                     <span>{project.semester}</span>
                     <span>{project.sample ? "Sample" : "Analyzed"}<span className="meta-dot">·</span>{project.date}</span>
                   </div>
-                  <div className="card-accent" />
                 </button>
               ))}
             </div>
@@ -521,14 +603,10 @@ export default function Home() {
 
           </>)}
 
-          <footer className="workspace-footer">
-            <Brand /><span>Made for the moments between the notes.</span>
-            <span>Current practice session</span>
-          </footer>
         </section>
       </main>
 
-      <dialog ref={dialog} className={`project-dialog ${modal === "project" && selected?.result ? "rhythm-dialog" : ""} ${modal === "etude" || modal === "piece" || modal === "study" ? "studio-dialog" : ""}`} aria-labelledby="dialog-title"
+      <dialog ref={dialog} className={`project-dialog ${modal === "project" && selected?.result ? "rhythm-dialog project-workspace-dialog" : ""} ${modal === "etude" || modal === "piece" || modal === "study" ? "studio-dialog" : ""}`} aria-labelledby="dialog-title"
         onCancel={e => { if (busy) e.preventDefault(); else setModal(null); }}
         onClick={e => { if (e.target === dialog.current && !busy) setModal(null); }}>
         <div className="dialog-content">
@@ -680,57 +758,73 @@ export default function Home() {
 
           {modal === "project" && selected && (
             <>
-              <span className="eyebrow">{selected.sample ? "SAMPLE PROJECT" : "YOUR PERFORMANCE"} · {selected.semester}</span>
-              <h2 id="dialog-title">{selected.name}</h2>
-              <p className="dialog-intro file-caption"><Icon name="music" size={16} />{selected.file}</p>
+              <header className={result ? "project-take-header" : undefined}>
+                {result && <Logo size={34} wordmark={false} />}
+                <div>
+                  <h2 id="dialog-title">{selected.name}</h2>
+                  <p className="dialog-intro file-caption">{selected.file} · {selected.semester}</p>
+                </div>
+              </header>
 
               {result ? (
-                <>
-                  <div className="result-badge"><i /> Performance analysis
-                    <span>{result.hasReference ? "Reference comparison" : "Note detection"}</span>
+                <div className="project-take-layout">
+                  <TakeNavigation view={takeView} onChange={setTakeView} hasComparison={!selected.sample} />
+                  <div className="project-take-content">
+                    <div hidden={takeView !== "chat"}>
+                      <CoachPanel key={`coach-${selected.id}`} title={selected.name} result={result}
+                        coach={selected.coach} chat={selected.chat}
+                        onCoach={(coach) => updateProject(selected.id, { coach })}
+                        onChat={(chat) => updateProject(selected.id, { chat })}
+                        onFocus={requestFocus} onAddRecording={() => openUpload()} />
+                    </div>
+                    <div hidden={takeView === "compare"}>
+                      <PerformanceReview key={selected.id}
+                        showAnalysis={takeView === "analysis"}
+                        showWaveform={takeView === "chat"}
+                        onOpenAnalysis={() => setTakeView("analysis")}
+                        onCategoryChange={() => setComparisonVersion((version) => version + 1)}
+                        events={result.rhythmEvents?.length ? result.rhythmEvents : result.detectedNotes.map((n, i) => ({expectedId:`detected-${i}`,kind:"note" as const,measure:"Recording",beat:i+1,rhythmLabel:"Detected sound",targetStartSec:n.startSec,targetEndSec:n.endSec,actualStartSec:n.startSec,actualEndSec:n.endSec}))}
+                        findings={result.findings} groups={result.rhythmGroups} audio={selected.audioFile} alignment={result.alignment}
+                        insights={result.insights} hasReference={result.hasReference} focus={focus}
+                        onRetry={() => {
+                          const piece = pieces.find((p) => p.id === selected.pieceId);
+                          if (piece) openUpload({ file: pieceFile(piece), title: piece.title, pieceId: piece.id });
+                          else { openUpload(); setPrompt(selected.name); }
+                        }}/>
+                    </div>
+                    <div hidden={takeView !== "analysis"}>
+                    <div className="result-stats">
+                      <div><strong>{result.durationSec.toFixed(1)}<small>s</small></strong><span>Clip length</span></div>
+                      <div><strong>{result.detectedNotes.length}</strong><span>Notes detected</span></div>
+                      <div><strong>{Math.round(result.quality.voicedConfidenceFraction * 100)}<small>%</small></strong><span>{result.rhythmEngine ? "Boundary evidence" : "Confident voiced frames"}</span></div>
+                    </div>
+                    </div>
+
+                    {!selected.sample && (
+                      <div hidden={takeView !== "compare"}>
+                        <TakeComparison key={`compare-${selected.id}`} allowUpload collapseVersion={comparisonVersion}
+                          openOnEnter={takeView === "compare"}
+                          current={{ id: selected.id, name: selected.name, date: selected.date, createdAt: selected.createdAt, result }}
+                          others={projects.filter((p): p is Project & { result: Result } => p.id !== selected.id && !p.trashed && !!p.result)
+                            .map((p): TakeOption => ({ id: p.id, name: p.name, date: p.date, createdAt: p.createdAt, result: p.result }))}
+                          onFocus={requestFocus} />
+                      </div>
+                    )}
+                    <div hidden={takeView !== "analysis"}>
+                    {!result.detectedNotes.length && <p className="upload-help">No reliable notes were detected. Check the recording level and try an isolated melody.</p>}
+                    {result.quality.warnings.map((w, i) => <p className="analysis-warning" key={i}>{w}</p>)}
+
+                    <button className="secondary-button" onClick={() => {
+                      const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "tunity-analysis.json";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}>Download analysis JSON <Icon name="arrow" size={16} /></button>
+                    </div>
                   </div>
-                  <div className="result-stats">
-                    <div><strong>{result.durationSec.toFixed(1)}<small>s</small></strong><span>Clip length</span></div>
-                    <div><strong>{result.detectedNotes.length}</strong><span>Notes detected</span></div>
-                    <div><strong>{Math.round(result.quality.voicedConfidenceFraction * 100)}<small>%</small></strong><span>{result.rhythmEngine ? "Boundary evidence" : "Confident voiced frames"}</span></div>
-                  </div>
-
-                  <CoachPanel key={`coach-${selected.id}`} title={selected.name} result={result}
-                    coach={selected.coach} chat={selected.chat}
-                    onCoach={(coach) => updateProject(selected.id, { coach })}
-                    onChat={(chat) => updateProject(selected.id, { chat })}
-                    onFocus={requestFocus} />
-
-                  <PerformanceReview key={selected.id}
-                    onCategoryChange={() => setComparisonVersion((version) => version + 1)}
-                    events={result.rhythmEvents?.length ? result.rhythmEvents : result.detectedNotes.map((n, i) => ({expectedId:`detected-${i}`,kind:"note" as const,measure:"Recording",beat:i+1,rhythmLabel:"Detected sound",targetStartSec:n.startSec,targetEndSec:n.endSec,actualStartSec:n.startSec,actualEndSec:n.endSec}))}
-                    findings={result.findings} groups={result.rhythmGroups} audio={selected.audioFile} alignment={result.alignment}
-                    insights={result.insights} hasReference={result.hasReference} focus={focus}
-                    onRetry={() => {
-                      const piece = pieces.find((p) => p.id === selected.pieceId);
-                      if (piece) openUpload({ file: pieceFile(piece), title: piece.title, pieceId: piece.id });
-                      else { openUpload(); setPrompt(selected.name); }
-                    }}/>
-
-                  {!selected.sample && (
-                    <TakeComparison key={`compare-${selected.id}`} allowUpload collapseVersion={comparisonVersion}
-                      current={{ id: selected.id, name: selected.name, date: selected.date, createdAt: selected.createdAt, result }}
-                      others={projects.filter((p): p is Project & { result: Result } => p.id !== selected.id && !p.trashed && !!p.result)
-                        .map((p): TakeOption => ({ id: p.id, name: p.name, date: p.date, createdAt: p.createdAt, result: p.result }))}
-                      onFocus={requestFocus} />
-                  )}
-                  {!result.detectedNotes.length && <p className="upload-help">No reliable notes were detected. Check the recording level and try an isolated melody.</p>}
-                  {result.quality.warnings.map((w, i) => <p className="analysis-warning" key={i}>{w}</p>)}
-
-                  <button className="secondary-button" onClick={() => {
-                    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = "tunity-analysis.json";
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  }}>Download analysis JSON <Icon name="arrow" size={16} /></button>
-                </>
+                </div>
               ) : (
                 <div className="sample-panel">
                   <span className="sample-notes" aria-hidden="true">♩ ♫ ♪</span>
@@ -755,8 +849,8 @@ export default function Home() {
           {modal === "account" && <><h2 id="dialog-title">Your band account</h2><p className="dialog-intro">{user?.email}</p><p>Recordings, sheet music, progress, and feedback are shared by everyone signed in to this band account.</p><Link className="primary-button" href="/profile">Band account and sign-in settings</Link><button className="secondary-button full-width" disabled={!!authBusy} onClick={() => void logOut()}>Sign out</button>{authError && <p role="alert">{authError}</p>}</>}
 
           {modal === "etude" && (
-            <EtudeWriter defaultInstrument={instrument}
-              collections={[...new Set(["Etudes", ...pieces.filter((p) => !p.trashed).map((p) => p.collection)])]}
+            <EtudeWriter key={etudeKey} seed={etudeSeed} defaultInstrument={instrument}
+              collections={[...new Set(["Etudes", ...(etudeSeed?.collection ? [etudeSeed.collection] : []), ...pieces.filter((p) => !p.trashed).map((p) => p.collection)])]}
               onSave={saveEtude} />
           )}
 

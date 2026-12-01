@@ -16,13 +16,14 @@ type Props = {
   onChat: (chat: TakeMessage[]) => void;
   onFocus: (focus: FocusRequest) => void;
   className?: string;
+  onAddRecording?: () => void;
 };
 
 /** AI coach summary and Ask This Take chat, grounded in one analysis result. */
-export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, onFocus, className = "" }: Props) {
+export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, onFocus, className = "", onAddRecording }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const requested = useRef(false);
 
@@ -48,10 +49,12 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
 
   return (
     <section className={`studio-panel coach-panel ${expanded ? "" : "coach-collapsed"} ${className}`} aria-labelledby="coach-heading">
+      <header className="project-chat-summary">
+        <h3 id="coach-heading">{title}</h3>
+        <span>{result.durationSec.toFixed(1)} s · {result.detectedNotes.length} notes{result.hasReference ? " · Compared with score" : ""}</span>
+      </header>
+      <AskTake title={title} result={result} chat={chat} onChat={onChat} onFocus={onFocus} onAddRecording={onAddRecording} />
       <div className="studio-panel-heading">
-        <div>
-          <h3 id="coach-heading">Coach</h3>
-        </div>
         <div className="coach-heading-actions">
           {expanded && (
             <button className="studio-text-button" disabled={loading} onClick={() => void generate()}>
@@ -64,7 +67,7 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
             aria-controls={detailsId}
             onClick={() => setExpanded((value) => !value)}
           >
-            {expanded ? "Collapse" : "Expand"}
+            {expanded ? "Hide coach summary" : "Coach summary"}
             <span aria-hidden="true">{expanded ? "−" : "+"}</span>
           </button>
         </div>
@@ -74,7 +77,10 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
         {error && <p className="studio-error" role="alert">{error}</p>}
         {coach && !loading && (
           <>
-            <p className="coach-summary">{coach.summary}</p>
+            <div className="coach-verdict">
+              <h4>Take summary</h4>
+              <p className="coach-summary">{coach.summary}</p>
+            </div>
             {coach.reliability && <details className="coach-reliability"><summary>Analysis limitations</summary><p className="studio-caution">{coach.reliability}</p></details>}
             <ol className="coach-targets">
               {coach.targets.slice(0, 2).map((t, i) => {
@@ -112,17 +118,13 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
           </>
         )}
       </div>
-      <details className="coach-chat-details">
-        <summary>Ask the coach</summary>
-        <AskTake title={title} result={result} chat={chat} onChat={onChat} onFocus={onFocus} />
-      </details>
     </section>
   );
 }
 
 const SUGGESTIONS = ["What should I fix first?", "Was my timing steady?"];
 
-export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "title" | "result" | "onChat" | "onFocus"> & { chat: TakeMessage[] }) {
+export function AskTake({ title, result, chat, onChat, onFocus, onAddRecording }: Pick<Props, "title" | "result" | "onChat" | "onFocus" | "onAddRecording"> & { chat: TakeMessage[] }) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -151,29 +153,35 @@ export function AskTake({ title, result, chat, onChat, onFocus }: Pick<Props, "t
 
   return (
     <div className="ask-take">
-      <div className="ask-heading">
-        <h4>Ask about this recording</h4>
-        {!!chat.length && <button className="studio-text-button" disabled={busy} onClick={() => onChat([])}>Clear</button>}
-      </div>
-      <div className="ask-log" ref={log} aria-live="polite">
+      {!!chat.length && <button className="studio-text-button ask-clear" disabled={busy} onClick={() => onChat([])}>Clear conversation</button>}
+      <div className="ask-log" ref={log} role="log" aria-label="Coach conversation">
+        {!chat.length && <div className="ask-message assistant">
+          <span className="ask-speaker">Tunity</span>
+          <p>Ask me about this take, or pick a question to get started.</p>
+          <div className="ask-suggestions">
+            {SUGGESTIONS.map((s) => <button key={s} disabled={busy} onClick={() => void ask(s)}>{s}</button>)}
+          </div>
+        </div>}
         {chat.map((m, i) => (
           <div key={i} className={`ask-message ${m.role}`}>
+            <span className="ask-speaker">{m.role === "user" ? "You" : "Tunity"}</span>
             <p>{m.content}</p>
             {m.evidence && <EvidenceChips refs={m.evidence} onFocus={onFocus} />}
           </div>
         ))}
         {busy && <p className="studio-status" role="status"><span className="spinner" /> Checking the analysis…</p>}
       </div>
-      {!chat.length && (
-        <div className="ask-suggestions">
-          {SUGGESTIONS.map((s) => <button key={s} disabled={busy} onClick={() => void ask(s)}>{s}</button>)}
-        </div>
-      )}
       {error && <p className="studio-error" role="alert">{error}</p>}
       <form className="ask-form" onSubmit={(e) => { e.preventDefault(); void ask(question); }}>
-        <input aria-label="Ask a question about this take" placeholder="Ask about a measure, note or habit…"
+        {onAddRecording && <button type="button" className="ask-add" onClick={onAddRecording} disabled={busy} aria-label="Add a recording">+</button>}
+        <input aria-label="Ask a question about this take" placeholder="Ask about this take…"
           value={question} maxLength={500} disabled={busy} onChange={(e) => setQuestion(e.target.value)} />
-        <button type="submit" className="primary-button" disabled={busy || !question.trim()}>Ask</button>
+        <button type="submit" className="ask-send" aria-label="Send question" disabled={busy || !question.trim()}>
+          <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="currentColor" />
+            <path d="M12 17V7.5M8 11l4-4 4 4" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </form>
     </div>
   );

@@ -1,6 +1,6 @@
 .sheet-picker { border: 1px solid #65503a; border-radius: 8px; padding: 12px 14px 10px; margin: 10px 0 12px; min-width: 0; }
 .sheet-picker legend { padding: 0 6px; color: #e4c7aa; font-size: 12px; }
-.sheet-picker select { width: 100%; max-width: 100%; background: #292624; color: #ead3bb; border: 1px solid #77614c; border-radius: 5px; padding: 10px; }
+.sheet-picker select { width: 100%; max-width: 100%; background: #262626; color: #ead3bb; border: 1px solid #77614c; border-radius: 5px; padding: 10px; }
 .sheet-picker .field-label { gap: 6px; margin: 0 0 8px; }
 .sheet-picker > select + .field-label { margin-top: 10px; }
 .sheet-library { margin-top: 24px; padding-top: 20px; border-top: 1px solid #65503a; }
@@ -11,4 +11,4 @@
 .sheet-library article { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 0; }
 .sheet-library article > div { min-width: 0; }
 .sheet-library button { flex-shrink: 0; }
-.audio-recording video { width: 100%; max-height: 240px; background: #191715; }
+.audio-recording video { width: 100%; max-height: 240px; background: #171717; }

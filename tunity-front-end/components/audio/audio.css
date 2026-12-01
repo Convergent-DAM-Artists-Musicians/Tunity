@@ -1,7 +1,7 @@
 .audio-library {
-  border: 1px solid #574236;
+  border: 1px solid #454545;
   border-radius: 12px;
-  background: linear-gradient(130deg, #302b27, #292624);
+  background: linear-gradient(130deg, #2c2c2c, #262626);
   padding: 24px;
   margin: 22px 0;
 }
@@ -40,7 +40,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  border-top: 1px solid #554132;
+  border-top: 1px solid #444444;
   margin-top: 20px;
   padding-top: 15px;
   color: #baa087;
@@ -81,10 +81,10 @@
   margin-top: 18px;
 }
 .audio-recording {
-  border: 1px solid #5a4431;
+  border: 1px solid #474747;
   border-radius: 8px;
   padding: 16px;
-  background: #231f1c55;
+  background: #20202055;
   min-width: 0;
 }
 .audio-recording-info {

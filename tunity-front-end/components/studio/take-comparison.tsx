@@ -39,10 +39,11 @@ type Props = {
   variant?: "default" | "clip";
   allowUpload?: boolean;
   collapseVersion?: number;
+  openOnEnter?: boolean;
 };
 
 /** Compare the open take with another take of the same score. */
-export function TakeComparison({ current, others, onFocus, variant = "default", allowUpload = false, collapseVersion }: Props) {
+export function TakeComparison({ current, others, onFocus, variant = "default", allowUpload = false, collapseVersion, openOnEnter = false }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDetailsElement>(null);
   const [imported, setImported] = useState<TakeOption[]>([]);
@@ -53,8 +54,8 @@ export function TakeComparison({ current, others, onFocus, variant = "default", 
   const [importError, setImportError] = useState("");
 
   useEffect(() => {
-    if (panel.current) panel.current.open = false;
-  }, [collapseVersion]);
+    if (panel.current) panel.current.open = openOnEnter;
+  }, [collapseVersion, openOnEnter]);
 
   const options = useMemo(() => {
     const seen = new Set<string>([current.id]);

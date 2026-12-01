@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./rhythm-review.css";
 import { ExpressionReview } from "./expression-review";
+import { RecordingWaveform } from "./recording-waveform";
 import type { PerformanceInsights } from "../../../back-end/performance-analyzer/src/types";
 import type { ReviewFocus } from "@/lib/studio/analysis";
 const styles = {
@@ -98,6 +99,9 @@ type Props = {
   };
   onRetry?: () => void;
   onCategoryChange?: () => void;
+  showAnalysis?: boolean;
+  showWaveform?: boolean;
+  onOpenAnalysis?: () => void;
   /** Jump to a measure or note and play it; a new nonce triggers the jump. */
   focus?: ReviewFocus;
 };
@@ -131,11 +135,15 @@ export function PerformanceReview({
   previous,
   onRetry,
   onCategoryChange,
+  showAnalysis = true,
+  showWaveform = true,
+  onOpenAnalysis,
   focus,
   hasReference = true,
 }: Props) {
   const measures = [...new Set(events.map((e) => e.measure))];
   const [category, setCategory] = useState("all");
+  const [showMeasureDetails, setShowMeasureDetails] = useState(false);
   const [loop, setLoop] = useState(false);
   const [rate, setRate] = useState(1);
   const referencePlayer = useRef<AudioContext | null>(null);
@@ -151,12 +159,18 @@ export function PerformanceReview({
       : allFindings.filter((f) => (f.category ?? "rhythm") === category);
   const [measureIndex, setMeasureIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
+  const [selectedExtra, setSelectedExtra] = useState<Finding>();
+  function selectEvent(id?: string) {
+    setSelectedId(id);
+    setSelectedExtra(undefined);
+  }
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [playError, setPlayError] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const measureNavRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const startAt = useRef(0);
   const stopAt = useRef<number | null>(null);
@@ -180,10 +194,11 @@ export function PerformanceReview({
   if (focus && focus.nonce !== appliedFocus) {
     setAppliedFocus(focus.nonce);
     setCategory("all");
+    setShowMeasureDetails(true);
     const index = focusMeasure === undefined ? -1 : measures.indexOf(focusMeasure);
     if (index >= 0) {
       setMeasureIndex(index);
-      setSelectedId(focusEvent?.expectedId);
+      selectEvent(focusEvent?.expectedId);
     }
     if (focus.loop !== undefined) setLoop(focus.loop);
   }
@@ -243,7 +258,7 @@ export function PerformanceReview({
     void referencePlayer.current?.close();
     referencePlayer.current = null;
     setMeasureIndex(index);
-    setSelectedId(undefined);
+    selectEvent(undefined);
   };
   async function listen(from: number, to: number) {
     const player = audioRef.current;
@@ -312,30 +327,62 @@ export function PerformanceReview({
       : hasReference
         ? "No numeric target is available. Use the score’s dynamics to guide changes in volume."
         : "A score is needed to compare this recording with written dynamics.";
-  const jumpIssue = () => {
-    for (let step = 1; step <= measures.length; step++) {
-      const index = (measureIndex + step) % measures.length;
-      if (
-        findings.some(
-          (f) =>
-            f.measure === measures[index] ||
-            events.some(
-              (e) =>
-                e.measure === measures[index] && e.expectedId === f.expectedId,
-            ),
-        )
-      ) {
-        move(index);
-        return;
-      }
+  const reviewTargets = findings.flatMap((finding) => {
+    const event = events.find((e) => e.expectedId === finding.expectedId);
+    const index = measures.indexOf(event?.measure ?? finding.measure ?? "");
+    return event || audio ? [{ finding, event, index }] : [];
+  }).sort((a, b) => a.finding.startSec - b.finding.startSec);
+  function reviewFinding(finding: Finding, event?: RhythmEventView) {
+    const index = measures.indexOf(event?.measure ?? finding.measure ?? "");
+    if (index >= 0 && index !== measureIndex) move(index);
+    if (event) {
+      selectEvent(event.expectedId);
+    } else {
+      setSelectedExtra(finding);
+      void listen(Math.max(0, finding.startSec - 0.2), (finding.endSec ?? finding.startSec + 0.3) + 0.2);
     }
-  };
+  }
+  function jumpIssue() {
+    const active = reviewTargets.findLastIndex(({ finding, event }) =>
+      selectedExtra ? finding === selectedExtra : event?.expectedId === selected.expectedId,
+    );
+    const next = active >= 0
+      ? reviewTargets[(active + 1) % reviewTargets.length]
+      : reviewTargets.find(({ index }) => index >= measureIndex) ?? reviewTargets[0];
+    if (next) reviewFinding(next.finding, next.event);
+  }
   return (
     <section
       ref={sectionRef}
       className={styles.review}
       aria-label="Interactive performance review"
     >
+      {audio && <div hidden={!showWaveform}><RecordingWaveform audio={audio} position={position} playing={playing}
+        bands={allFindings.map((finding) => ({ ...finding, label: findingTitle(finding.kind) }))}
+        onToggle={() => {
+          const player = audioRef.current;
+          if (!player) return;
+          if (playing) player.pause();
+          else if (Number.isFinite(player.duration)) {
+            void listen(player.ended ? 0 : player.currentTime, player.duration);
+          }
+        }}
+        onSeek={(seconds) => {
+          if (!audioRef.current || !Number.isFinite(audioRef.current.duration)) return;
+          stopAt.current = null;
+          audioRef.current.currentTime = seconds;
+          setPosition(seconds);
+        }}
+        onBand={(index) => {
+          const finding = allFindings[index];
+          onOpenAnalysis?.();
+          setCategory("all");
+          setShowMeasureDetails(true);
+          const event = events.find((item) => item.expectedId === finding.expectedId);
+          if (event) reviewFinding(finding, event);
+          void listen(Math.max(0, finding.startSec - 0.12), (finding.endSec ?? finding.startSec + 0.25) + 0.12);
+        }} /></div>}
+      <div className={`rr-analysis-panel${insights ? " rr-analysis-with-categories" : ""}`} hidden={!showAnalysis}>
       <div className={styles.heading}>
         <div>
           <h3>Overall Findings</h3>
@@ -346,12 +393,13 @@ export function PerformanceReview({
         </span>
       </div>
       {insights && (
-        <div className="rr-categories" aria-label="Explore feedback">
+        <nav className="rr-categories" aria-label="Analysis categories">
           <button
             aria-pressed={category === "all"}
             onClick={() => {
               if (category !== "all") onCategoryChange?.();
               setCategory("all");
+              if (category !== "all") setShowMeasureDetails(false);
             }}
           >
             <strong>All findings</strong>
@@ -375,9 +423,9 @@ export function PerformanceReview({
                     (e) => e.expectedId === first.expectedId,
                   )!;
                   move(measures.indexOf(event.measure));
-                  setSelectedId(event.expectedId);
+                  selectEvent(event.expectedId);
                 } else if (c.id !== "rhythm") {
-                  setSelectedId(
+                  selectEvent(
                     current.find((e) => e.kind === "note")?.expectedId,
                   );
                 }
@@ -394,6 +442,43 @@ export function PerformanceReview({
               </span>
             </button>
           ))}
+        </nav>
+      )}
+      <div className="rr-analysis-content">
+      {category === "all" && (
+        <div className="rr-findings-overview">
+          {findings.length > 0 ? (
+            <ul aria-label="Findings across the recording">
+              {[...findings].sort((a, b) => a.startSec - b.startSec).map((finding, index) => {
+                const event = events.find((item) => item.expectedId === finding.expectedId);
+                const measure = event?.measure ?? finding.measure;
+                const beat = event?.beat ?? finding.beat;
+                return (
+                  <li key={index}>
+                    <div>
+                      <strong>{findingTitle(finding.kind)}</strong>
+                      <span>{measure ? `Measure ${measure}${beat === undefined ? "" : ` · Beat ${beat}`}` : `${finding.startSec.toFixed(2)}s`}</span>
+                      <p>{finding.message}</p>
+                    </div>
+                    {(event || audio) && (
+                      <button type="button" className="secondary-button" onClick={() => {
+                        setShowMeasureDetails(true);
+                        reviewFinding(finding, event);
+                        requestAnimationFrame(() => {
+                          measureNavRef.current?.focus({ preventScroll: true });
+                          measureNavRef.current?.scrollIntoView({ block: "start" });
+                        });
+                      }}>Review <span aria-hidden="true">→</span></button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p>No findings to review.</p>}
+          <button type="button" className="secondary-button rr-measure-toggle" aria-expanded={showMeasureDetails}
+            onClick={() => setShowMeasureDetails(!showMeasureDetails)}>
+            {showMeasureDetails ? "Hide measure details" : "Show measure details"}
+          </button>
         </div>
       )}
       {category !== "all" && (
@@ -409,7 +494,8 @@ export function PerformanceReview({
             mistakes.
           </p>
         )}
-      <nav className={styles.measures} aria-label="Choose a measure">
+      <div hidden={category === "all" && !showMeasureDetails}>
+      <nav ref={measureNavRef} tabIndex={-1} className={styles.measures} aria-label="Choose a measure">
         {measures.map((m, i) => {
           const count = findings.filter(
             (f) =>
@@ -456,7 +542,7 @@ export function PerformanceReview({
           >
             →
           </button>
-          <button onClick={jumpIssue} disabled={!findings.length}>
+          <button onClick={jumpIssue} disabled={!reviewTargets.length}>
             Next finding ↗
           </button>
         </div>
@@ -504,7 +590,7 @@ export function PerformanceReview({
                           <button
                             aria-label={`Inspect pitch at beat ${number(e.beat)}`}
                             aria-pressed={selected.expectedId === e.expectedId}
-                            onClick={() => setSelectedId(e.expectedId)}
+                            onClick={() => selectEvent(e.expectedId)}
                           >
                             {number(e.beat)}
                           </button>
@@ -605,7 +691,7 @@ export function PerformanceReview({
                           left: left(e.targetStartSec),
                           width: width(e.targetStartSec, e.targetEndSec),
                         }}
-                        onClick={() => setSelectedId(e.expectedId)}
+                        onClick={() => selectEvent(e.expectedId)}
                         aria-label={`Score: ${e.rhythmLabel}, measure ${e.measure}, beat ${number(e.beat)}${hasIssue ? ", flagged for review" : ""}`}
                         aria-pressed={active}
                       >
@@ -627,7 +713,7 @@ export function PerformanceReview({
                             left: left(e.actualStartSec),
                             width: width(e.actualStartSec, e.actualEndSec),
                           }}
-                          onClick={() => setSelectedId(e.expectedId)}
+                          onClick={() => selectEvent(e.expectedId)}
                           aria-label={`Played: ${e.rhythmLabel}, ${timing(e.timingErrorMs)}`}
                         >
                           <span>
@@ -645,7 +731,7 @@ export function PerformanceReview({
                               left: left(e.targetStartSec),
                               width: width(e.targetStartSec, e.targetEndSec),
                             }}
-                            onClick={() => setSelectedId(e.expectedId)}
+                            onClick={() => selectEvent(e.expectedId)}
                             aria-label={`Unmatched note at beat ${number(e.beat)}`}
                           >
                             Not matched
@@ -683,7 +769,7 @@ export function PerformanceReview({
           events={current}
           findings={allFindings}
           selectedId={selected.expectedId}
-          onSelect={setSelectedId}
+          onSelect={selectEvent}
           onListen={
             audio
               ? (from, to) => {
@@ -766,6 +852,30 @@ export function PerformanceReview({
         <p role="alert" className={styles.warning}>
           {playError}
         </p>
+      )}
+      {!!measureFindings.length && (
+        <details key={measure} className={styles.findingList} open={measureFindings.length > 1}>
+          <summary>
+            Findings in measure {measure}
+          </summary>
+          {measureFindings.map((f, i) => {
+            const event = current.find((e) => e.expectedId === f.expectedId);
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!event && !audio}
+                onClick={() => reviewFinding(f, event)}
+              >
+                <span className="rr-findingRowHeading">
+                  <strong>{findingTitle(f.kind)}</strong>
+                  <span className="rr-findingLocation">{f.beat !== undefined ? `Beat ${number(f.beat)}` : `${f.startSec.toFixed(2)} s`}</span>
+                </span>
+                <span className="rr-findingRowDescription">{findingMessage(f, event?.kind === "rest")}</span>
+              </button>
+            );
+          })}
+        </details>
       )}
       {(category === "all" ||
         category === "pitch" ||
@@ -988,37 +1098,6 @@ export function PerformanceReview({
             <small>{Math.round(g.confidence * 100)}% evidence</small>
           </div>
         ))}
-      {!!measureFindings.length && (
-        <details className={styles.findingList}>
-          <summary>
-            Findings in measure {measure}
-          </summary>
-          {measureFindings.map((f, i) => {
-            const event = current.find((e) => e.expectedId === f.expectedId);
-            return (
-              <button
-                key={i}
-                type="button"
-                disabled={!event && !audio}
-                onClick={() => {
-                  if (event) setSelectedId(event.expectedId);
-                  else
-                    void listen(
-                      Math.max(0, f.startSec - 0.2),
-                      (f.endSec ?? f.startSec + 0.3) + 0.2,
-                    );
-                }}
-              >
-                <span className="rr-findingRowHeading">
-                  <strong>{findingTitle(f.kind)}</strong>
-                  <span className="rr-findingLocation">{f.beat !== undefined ? `Beat ${number(f.beat)}` : `${f.startSec.toFixed(2)} s`}</span>
-                </span>
-                <span className="rr-findingRowDescription">{findingMessage(f, event?.kind === "rest")}</span>
-              </button>
-            );
-          })}
-        </details>
-      )}
       {previous && (
         <div className="rr-comparison">
           <span className={styles.eyebrow}>
@@ -1054,6 +1133,9 @@ export function PerformanceReview({
           : "No score supplied; note values and correctness are not inferred."}{" "}
         A flag is a suggestion to review, not a certainty.
       </p>
+      </div>
+      </div>
+      </div>
       <audio
         ref={audioRef}
         preload="metadata"

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "../auth-provider";
+import { Logo } from "../brand";
 import "./accounts.css";
 export function Welcome() {
   const { signInWithGoogle, signInEmail, resetPassword, authBusy, authError, setAuthError } = useAuth();
@@ -17,7 +18,7 @@ export function Welcome() {
     } else if (await signInEmail(email, password, remember, mode === "signup")) setPassword("");
   }
   return <main className="account-welcome"><div className="account-story">
-    <Link className="account-brand" href="/">♪ Tunity</Link><span className="eyebrow">ONE BAND. A SHARED PRACTICE SPACE.</span>
+    <Link className="account-brand" href="/" aria-label="Tunity home"><Logo size={48} /></Link>
     <h1>Great bands<br/>grow together.</h1><p>Bring every take, every score, and every moment of progress into one band account.</p>
     <div className="trial-promise"><strong>30 days to find your rhythm.</strong><p>Your free trial starts with your first successful recording upload—not account creation. Five practice uploads are included across the whole band.</p><p>After the trial: $65/month with unlimited uploads.</p></div>
   </div><section className="account-card" aria-labelledby="auth-heading">

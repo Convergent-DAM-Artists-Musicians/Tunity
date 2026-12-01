@@ -1,0 +1,927 @@
+{
+ "mary-in-tune": {
+  "tune": "mary",
+  "bpm": 120,
+  "times": [
+   {
+    "note": "E4",
+    "start": 0.4,
+    "end": 0.84
+   },
+   {
+    "note": "D4",
+    "start": 0.9,
+    "end": 1.34
+   },
+   {
+    "note": "C4",
+    "start": 1.4,
+    "end": 1.84
+   },
+   {
+    "note": "D4",
+    "start": 1.9,
+    "end": 2.34
+   },
+   {
+    "note": "E4",
+    "start": 2.4,
+    "end": 2.84
+   },
+   {
+    "note": "E4",
+    "start": 2.9,
+    "end": 3.34
+   },
+   {
+    "note": "E4",
+    "start": 3.4,
+    "end": 4.28
+   },
+   {
+    "note": "D4",
+    "start": 4.4,
+    "end": 4.84
+   },
+   {
+    "note": "D4",
+    "start": 4.9,
+    "end": 5.34
+   },
+   {
+    "note": "D4",
+    "start": 5.4,
+    "end": 6.28
+   },
+   {
+    "note": "E4",
+    "start": 6.4,
+    "end": 6.84
+   },
+   {
+    "note": "G4",
+    "start": 6.9,
+    "end": 7.34
+   },
+   {
+    "note": "G4",
+    "start": 7.4,
+    "end": 8.28
+   },
+   {
+    "note": "E4",
+    "start": 8.4,
+    "end": 8.84
+   },
+   {
+    "note": "D4",
+    "start": 8.9,
+    "end": 9.34
+   },
+   {
+    "note": "C4",
+    "start": 9.4,
+    "end": 9.84
+   },
+   {
+    "note": "D4",
+    "start": 9.9,
+    "end": 10.34
+   },
+   {
+    "note": "E4",
+    "start": 10.4,
+    "end": 10.84
+   },
+   {
+    "note": "E4",
+    "start": 10.9,
+    "end": 11.34
+   },
+   {
+    "note": "E4",
+    "start": 11.4,
+    "end": 11.84
+   },
+   {
+    "note": "E4",
+    "start": 11.9,
+    "end": 12.34
+   },
+   {
+    "note": "D4",
+    "start": 12.4,
+    "end": 12.84
+   },
+   {
+    "note": "D4",
+    "start": 12.9,
+    "end": 13.34
+   },
+   {
+    "note": "E4",
+    "start": 13.4,
+    "end": 13.84
+   },
+   {
+    "note": "D4",
+    "start": 13.9,
+    "end": 14.34
+   },
+   {
+    "note": "C4",
+    "start": 14.4,
+    "end": 16.16
+   }
+  ]
+ },
+ "mary-f-two-wrong": {
+  "tune": "mary",
+  "bpm": 100,
+  "times": [
+   {
+    "note": "A4",
+    "start": 0.4,
+    "end": 0.928
+   },
+   {
+    "note": "G4",
+    "start": 1.0,
+    "end": 1.528
+   },
+   {
+    "note": "F4",
+    "start": 1.6,
+    "end": 2.128
+   },
+   {
+    "note": "C5",
+    "start": 2.2,
+    "end": 2.728
+   },
+   {
+    "note": "A4",
+    "start": 2.8,
+    "end": 3.328
+   },
+   {
+    "note": "A4",
+    "start": 3.4,
+    "end": 3.928
+   },
+   {
+    "note": "A4",
+    "start": 4.0,
+    "end": 5.056
+   },
+   {
+    "note": "G4",
+    "start": 5.2,
+    "end": 5.728
+   },
+   {
+    "note": "G4",
+    "start": 5.8,
+    "end": 6.328
+   },
+   {
+    "note": "G4",
+    "start": 6.4,
+    "end": 7.456
+   },
+   {
+    "note": "A4",
+    "start": 7.6,
+    "end": 8.128
+   },
+   {
+    "note": "C5",
+    "start": 8.2,
+    "end": 8.728
+   },
+   {
+    "note": "F#4",
+    "start": 8.8,
+    "end": 9.856
+   },
+   {
+    "note": "A4",
+    "start": 10.0,
+    "end": 10.528
+   },
+   {
+    "note": "G4",
+    "start": 10.6,
+    "end": 11.128
+   },
+   {
+    "note": "F4",
+    "start": 11.2,
+    "end": 11.728
+   },
+   {
+    "note": "G4",
+    "start": 11.8,
+    "end": 12.328
+   },
+   {
+    "note": "A4",
+    "start": 12.4,
+    "end": 12.928
+   },
+   {
+    "note": "A4",
+    "start": 13.0,
+    "end": 13.528
+   },
+   {
+    "note": "A4",
+    "start": 13.6,
+    "end": 14.128
+   },
+   {
+    "note": "A4",
+    "start": 14.2,
+    "end": 14.728
+   },
+   {
+    "note": "G4",
+    "start": 14.8,
+    "end": 15.328
+   },
+   {
+    "note": "G4",
+    "start": 15.4,
+    "end": 15.928
+   },
+   {
+    "note": "A4",
+    "start": 16.0,
+    "end": 16.528
+   },
+   {
+    "note": "G4",
+    "start": 16.6,
+    "end": 17.128
+   },
+   {
+    "note": "F4",
+    "start": 17.2,
+    "end": 19.312
+   }
+  ],
+  "wrong": [
+   3,
+   12
+  ]
+ },
+ "twinkle": {
+  "tune": "twinkle",
+  "bpm": 90,
+  "times": [
+   {
+    "note": "C4",
+    "start": 0.4,
+    "end": 0.987
+   },
+   {
+    "note": "C4",
+    "start": 1.067,
+    "end": 1.653
+   },
+   {
+    "note": "G4",
+    "start": 1.733,
+    "end": 2.32
+   },
+   {
+    "note": "G4",
+    "start": 2.4,
+    "end": 2.987
+   },
+   {
+    "note": "A4",
+    "start": 3.067,
+    "end": 3.653
+   },
+   {
+    "note": "A4",
+    "start": 3.733,
+    "end": 4.32
+   },
+   {
+    "note": "G4",
+    "start": 4.4,
+    "end": 5.573
+   },
+   {
+    "note": "F4",
+    "start": 5.733,
+    "end": 6.32
+   },
+   {
+    "note": "F4",
+    "start": 6.4,
+    "end": 6.987
+   },
+   {
+    "note": "E4",
+    "start": 7.067,
+    "end": 7.653
+   },
+   {
+    "note": "E4",
+    "start": 7.733,
+    "end": 8.32
+   },
+   {
+    "note": "D4",
+    "start": 8.4,
+    "end": 8.987
+   },
+   {
+    "note": "D4",
+    "start": 9.067,
+    "end": 9.653
+   },
+   {
+    "note": "C4",
+    "start": 9.733,
+    "end": 10.907
+   },
+   {
+    "note": "G4",
+    "start": 11.067,
+    "end": 11.653
+   },
+   {
+    "note": "G4",
+    "start": 11.733,
+    "end": 12.32
+   },
+   {
+    "note": "F4",
+    "start": 12.4,
+    "end": 12.987
+   },
+   {
+    "note": "F4",
+    "start": 13.067,
+    "end": 13.653
+   },
+   {
+    "note": "E4",
+    "start": 13.733,
+    "end": 14.32
+   },
+   {
+    "note": "E4",
+    "start": 14.4,
+    "end": 14.987
+   },
+   {
+    "note": "D4",
+    "start": 15.067,
+    "end": 16.24
+   },
+   {
+    "note": "G4",
+    "start": 16.4,
+    "end": 16.987
+   },
+   {
+    "note": "G4",
+    "start": 17.067,
+    "end": 17.653
+   },
+   {
+    "note": "F4",
+    "start": 17.733,
+    "end": 18.32
+   },
+   {
+    "note": "F4",
+    "start": 18.4,
+    "end": 18.987
+   },
+   {
+    "note": "E4",
+    "start": 19.067,
+    "end": 19.653
+   },
+   {
+    "note": "E4",
+    "start": 19.733,
+    "end": 20.32
+   },
+   {
+    "note": "D4",
+    "start": 20.4,
+    "end": 21.573
+   }
+  ]
+ },
+ "ode-two-flat": {
+  "tune": "ode",
+  "bpm": 150,
+  "times": [
+   {
+    "note": "E4",
+    "start": 0.4,
+    "end": 0.752
+   },
+   {
+    "note": "E4",
+    "start": 0.8,
+    "end": 1.152
+   },
+   {
+    "note": "F4",
+    "start": 1.2,
+    "end": 1.552
+   },
+   {
+    "note": "G4",
+    "start": 1.6,
+    "end": 1.952
+   },
+   {
+    "note": "G4",
+    "start": 2.0,
+    "end": 2.352
+   },
+   {
+    "note": "F4",
+    "start": 2.4,
+    "end": 2.752
+   },
+   {
+    "note": "E4",
+    "start": 2.8,
+    "end": 3.152
+   },
+   {
+    "note": "D4",
+    "start": 3.2,
+    "end": 3.552
+   },
+   {
+    "note": "C4",
+    "start": 3.6,
+    "end": 3.952
+   },
+   {
+    "note": "C4",
+    "start": 4.0,
+    "end": 4.352
+   },
+   {
+    "note": "D4",
+    "start": 4.4,
+    "end": 4.752
+   },
+   {
+    "note": "E4",
+    "start": 4.8,
+    "end": 5.152
+   },
+   {
+    "note": "E4",
+    "start": 5.2,
+    "end": 5.728
+   },
+   {
+    "note": "D4",
+    "start": 5.8,
+    "end": 5.976
+   },
+   {
+    "note": "D4",
+    "start": 6.0,
+    "end": 6.704
+   },
+   {
+    "note": "E4",
+    "start": 6.8,
+    "end": 7.152
+   },
+   {
+    "note": "E4",
+    "start": 7.2,
+    "end": 7.552
+   },
+   {
+    "note": "F4",
+    "start": 7.6,
+    "end": 7.952
+   },
+   {
+    "note": "G4",
+    "start": 8.0,
+    "end": 8.352
+   },
+   {
+    "note": "G4",
+    "start": 8.4,
+    "end": 8.752
+   },
+   {
+    "note": "F4",
+    "start": 8.8,
+    "end": 9.152
+   },
+   {
+    "note": "E4",
+    "start": 9.2,
+    "end": 9.552
+   },
+   {
+    "note": "D4",
+    "start": 9.6,
+    "end": 9.952
+   },
+   {
+    "note": "C4",
+    "start": 10.0,
+    "end": 10.352
+   },
+   {
+    "note": "C4",
+    "start": 10.4,
+    "end": 10.752
+   },
+   {
+    "note": "D4",
+    "start": 10.8,
+    "end": 11.152
+   },
+   {
+    "note": "E4",
+    "start": 11.2,
+    "end": 11.552
+   },
+   {
+    "note": "D4",
+    "start": 11.6,
+    "end": 12.128
+   },
+   {
+    "note": "C4",
+    "start": 12.2,
+    "end": 12.376
+   },
+   {
+    "note": "C4",
+    "start": 12.4,
+    "end": 13.104
+   }
+  ],
+  "flat": [
+   4,
+   10
+  ]
+ },
+ "saints": {
+  "tune": "saints",
+  "bpm": 150,
+  "times": [
+   {
+    "note": "C4",
+    "start": 0.4,
+    "end": 0.752
+   },
+   {
+    "note": "E4",
+    "start": 0.8,
+    "end": 1.152
+   },
+   {
+    "note": "F4",
+    "start": 1.2,
+    "end": 1.552
+   },
+   {
+    "note": "G4",
+    "start": 1.6,
+    "end": 3.008
+   },
+   {
+    "note": "C4",
+    "start": 3.2,
+    "end": 3.552
+   },
+   {
+    "note": "E4",
+    "start": 3.6,
+    "end": 3.952
+   },
+   {
+    "note": "F4",
+    "start": 4.0,
+    "end": 4.352
+   },
+   {
+    "note": "G4",
+    "start": 4.4,
+    "end": 5.808
+   },
+   {
+    "note": "C4",
+    "start": 6.0,
+    "end": 6.352
+   },
+   {
+    "note": "E4",
+    "start": 6.4,
+    "end": 6.752
+   },
+   {
+    "note": "F4",
+    "start": 6.8,
+    "end": 7.152
+   },
+   {
+    "note": "G4",
+    "start": 7.2,
+    "end": 7.904
+   },
+   {
+    "note": "E4",
+    "start": 8.0,
+    "end": 8.704
+   },
+   {
+    "note": "C4",
+    "start": 8.8,
+    "end": 9.504
+   },
+   {
+    "note": "E4",
+    "start": 9.6,
+    "end": 10.304
+   },
+   {
+    "note": "D4",
+    "start": 10.4,
+    "end": 11.808
+   },
+   {
+    "note": "E4",
+    "start": 12.0,
+    "end": 12.352
+   },
+   {
+    "note": "E4",
+    "start": 12.4,
+    "end": 12.752
+   },
+   {
+    "note": "D4",
+    "start": 12.8,
+    "end": 13.152
+   },
+   {
+    "note": "C4",
+    "start": 13.2,
+    "end": 14.256
+   },
+   {
+    "note": "C4",
+    "start": 14.4,
+    "end": 14.752
+   },
+   {
+    "note": "E4",
+    "start": 14.8,
+    "end": 15.152
+   },
+   {
+    "note": "G4",
+    "start": 15.2,
+    "end": 15.904
+   },
+   {
+    "note": "G4",
+    "start": 16.0,
+    "end": 16.352
+   },
+   {
+    "note": "F4",
+    "start": 16.4,
+    "end": 17.456
+   }
+  ]
+ },
+ "d-scale": {
+  "tune": null,
+  "bpm": 150,
+  "times": [
+   {
+    "note": "D4",
+    "start": 0.4,
+    "end": 0.752
+   },
+   {
+    "note": "E4",
+    "start": 0.8,
+    "end": 1.152
+   },
+   {
+    "note": "F#4",
+    "start": 1.2,
+    "end": 1.552
+   },
+   {
+    "note": "G4",
+    "start": 1.6,
+    "end": 1.952
+   },
+   {
+    "note": "A4",
+    "start": 2.0,
+    "end": 2.352
+   },
+   {
+    "note": "B4",
+    "start": 2.4,
+    "end": 2.752
+   },
+   {
+    "note": "C#5",
+    "start": 2.8,
+    "end": 3.152
+   },
+   {
+    "note": "D5",
+    "start": 3.2,
+    "end": 3.552
+   },
+   {
+    "note": "C#5",
+    "start": 3.6,
+    "end": 3.952
+   },
+   {
+    "note": "B4",
+    "start": 4.0,
+    "end": 4.352
+   },
+   {
+    "note": "A4",
+    "start": 4.4,
+    "end": 4.752
+   },
+   {
+    "note": "G4",
+    "start": 4.8,
+    "end": 5.152
+   },
+   {
+    "note": "F#4",
+    "start": 5.2,
+    "end": 5.552
+   },
+   {
+    "note": "E4",
+    "start": 5.6,
+    "end": 5.952
+   },
+   {
+    "note": "D4",
+    "start": 6.0,
+    "end": 6.704
+   }
+  ]
+ },
+ "one-loud-note": {
+  "tune": null,
+  "bpm": 80,
+  "times": [
+   {
+    "note": "G4",
+    "start": 0.4,
+    "end": 1.72
+   },
+   {
+    "note": "A4",
+    "start": 1.9,
+    "end": 3.22
+   },
+   {
+    "note": "B4",
+    "start": 3.4,
+    "end": 4.72
+   },
+   {
+    "note": "C5",
+    "start": 4.9,
+    "end": 6.22
+   },
+   {
+    "note": "D5",
+    "start": 6.4,
+    "end": 7.72
+   },
+   {
+    "note": "C5",
+    "start": 7.9,
+    "end": 9.22
+   },
+   {
+    "note": "B4",
+    "start": 9.4,
+    "end": 10.72
+   },
+   {
+    "note": "A4",
+    "start": 10.9,
+    "end": 12.22
+   },
+   {
+    "note": "G4",
+    "start": 12.4,
+    "end": 15.04
+   }
+  ],
+  "loud": [
+   4
+  ]
+ },
+ "rushed-and-dragged": {
+  "tune": null,
+  "bpm": 100,
+  "times": [
+   {
+    "note": "C4",
+    "start": 0.4,
+    "end": 0.928
+   },
+   {
+    "note": "D4",
+    "start": 1.0,
+    "end": 1.528
+   },
+   {
+    "note": "E4",
+    "start": 1.6,
+    "end": 2.128
+   },
+   {
+    "note": "F4",
+    "start": 2.2,
+    "end": 2.728
+   },
+   {
+    "note": "G4",
+    "start": 2.8,
+    "end": 3.328
+   },
+   {
+    "note": "F4",
+    "start": 3.28,
+    "end": 3.808
+   },
+   {
+    "note": "E4",
+    "start": 4.0,
+    "end": 4.528
+   },
+   {
+    "note": "D4",
+    "start": 4.6,
+    "end": 5.128
+   },
+   {
+    "note": "C4",
+    "start": 5.2,
+    "end": 5.728
+   },
+   {
+    "note": "D4",
+    "start": 5.8,
+    "end": 6.328
+   },
+   {
+    "note": "E4",
+    "start": 6.52,
+    "end": 7.048
+   },
+   {
+    "note": "F4",
+    "start": 7.0,
+    "end": 7.528
+   },
+   {
+    "note": "G4",
+    "start": 7.6,
+    "end": 8.656
+   }
+  ],
+  "rushed": [
+   5
+  ],
+  "dragged": [
+   10
+  ]
+ }
+}

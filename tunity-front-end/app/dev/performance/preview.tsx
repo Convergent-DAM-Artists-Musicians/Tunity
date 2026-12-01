@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Logo } from "@/components/brand";
 import { useAuth } from "@/components/auth-provider";
 import { PerformanceReview } from "@/components/rhythm/rhythm-review";
 import { CoachPanel } from "@/components/studio/coach-panel";
@@ -8,6 +9,7 @@ import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
 import type { FocusRequest } from "@/components/studio/evidence";
 import { etudePiece } from "@/components/studio/session-practice";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
+import { TakeNavigation, type TakeView } from "@/components/studio/take-navigation";
 import { sessionPractice, type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { instrumentForProfile } from "@/lib/studio/etude";
 import { putStudio } from "@/lib/studio/studio-db";
@@ -48,6 +50,7 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const [chat, setChat] = useState<TakeMessage[]>([]);
   const [coach, setCoach] = useState<Record<string, CoachResult>>({});
   const [focus, setFocus] = useState<ReviewFocus>();
+  const [takeView, setTakeView] = useState<TakeView>("chat");
   const [comparisonVersion, setComparisonVersion] = useState(0);
   const [siblings, setSiblings] = useState<TakeOption[]>([]);
   const [loaded, setLoaded] = useState<{
@@ -138,96 +141,114 @@ export function Preview({ initialSample = "05-verified" }: { initialSample?: str
   const samples = (catalog.length
     ? catalog.filter((c) => c.featured && c.hasAudio !== false).map((c) => c.id)
     : FALLBACK_SAMPLES);
+  const focusAnalysis = (request: FocusRequest) => {
+    setTakeView("analysis");
+    setFocus({ ...request, nonce: Date.now() });
+  };
 
   return (
-    <main
-      style={{
-        maxWidth: 1000,
-        margin: "32px auto",
-        padding: "0 24px",
-        color: "#efdbc5",
-      }}
-    >
-      <Link className="development-back" href="/workspace">← Back to workspace</Link>
-      <label className="field-label">
-        <select aria-label="Recording" value={sample} onChange={(e) => {
-          setSample(e.target.value);
-          setChat([]);
-          setFocus(undefined);
-          setSiblings([]);
-          setSavedTitle("");
-        }}>
-          {samples.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : loaded?.sample === sample ? (
-        <>
-          <CoachPanel
-            key={`coach-${sample}`}
-            className="preview-chat"
-            title="Practice Clip"
-            result={loaded.result}
-            coach={coach[sample]}
-            chat={chat}
-            onCoach={(next) => setCoach((all) => ({ ...all, [sample]: next }))}
-            onChat={setChat}
-            onFocus={(request: FocusRequest) => setFocus({ ...request, nonce: Date.now() })}
-          />
-          <button type="button" className="secondary-button" onClick={() => openPractice(loaded.result)}>
-            Generate practice
-          </button>
-          {savedTitle && <p className="studio-status" role="status">“{savedTitle}” saved to Practice pieces.</p>}
-          <PerformanceReview
-            key={sample}
-            onCategoryChange={() => setComparisonVersion((version) => version + 1)}
-            events={loaded.result.rhythmEvents}
-            findings={loaded.result.findings}
-            insights={loaded.result.insights}
-            groups={loaded.result.rhythmGroups}
-            alignment={loaded.result.alignment}
-            audio={loaded.audio}
-            focus={focus}
-          />
-          <TakeComparison
-            key={`compare-${sample}`}
-            collapseVersion={comparisonVersion}
-            variant="clip"
-            allowUpload
-            current={{
-              id: sample,
-              name: sample,
-              date: "This clip",
-              createdAt: "2020-01-02",
-              result: loaded.result,
-            }}
-            others={siblings}
-            onFocus={(request: FocusRequest) => setFocus({ ...request, nonce: Date.now() })}
-          />
-        </>
-      ) : (
-        <p>Loading practice clip…</p>
-      )}
-      <dialog ref={dialog} className="project-dialog studio-dialog" aria-labelledby="dialog-title"
-        onClose={() => setSeed(undefined)}
-        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-        <div className="dialog-content">
-          <button type="button" className="dialog-close" aria-label="Close dialog" onClick={() => dialog.current?.close()}>✕</button>
-          {seed && (
-            <EtudeWriter seed={seed} defaultInstrument={instrumentForProfile()}
-              collections={[sample, "Etudes"]}
-              onSave={async (etude, collection, request) => {
-                if (!user) throw new Error("Sign in to save practice pieces.");
-                await putStudio("pieces", etudePiece(etude, collection, request, user.uid));
-                dialog.current?.close();
-                setSavedTitle(etude.title);
-              }} />
-          )}
-        </div>
-      </dialog>
-    </main>
+    <div className="take-shell">
+      <header className="take-topbar">
+        <Link href="/workspace" aria-label="Tunity home"><Logo size={34} wordmark={false} /></Link>
+        <Link className="take-back" href="/workspace">← Projects</Link>
+        <h1>Practice Clip</h1>
+        <label className="take-picker">
+            <select aria-label="Recording" value={sample} onChange={(e) => {
+              setSample(e.target.value);
+              setTakeView("chat");
+              setChat([]);
+              setFocus(undefined);
+              setSiblings([]);
+              setSavedTitle("");
+            }}>
+              {samples.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+        </label>
+        <Link className="take-profile" href="/profile">My Profile</Link>
+      </header>
+      <main className="take-workspace">
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : loaded?.sample === sample ? (
+          <div className="project-take-layout">
+            <TakeNavigation view={takeView} onChange={setTakeView} />
+            <div className="project-take-content">
+            <div hidden={takeView !== "chat"}>
+            <CoachPanel
+              key={`coach-${sample}`}
+              className="preview-chat"
+              title="Practice Clip"
+              result={loaded.result}
+              coach={coach[sample]}
+              chat={chat}
+              onCoach={(next) => setCoach((all) => ({ ...all, [sample]: next }))}
+              onChat={setChat}
+              onFocus={focusAnalysis}
+            />
+            </div>
+            {savedTitle && <p className="studio-status" role="status">“{savedTitle}” saved to Practice pieces.</p>}
+            <div hidden={takeView === "compare"}>
+            <PerformanceReview
+              key={sample}
+              showAnalysis={takeView === "analysis"}
+              showWaveform={takeView === "chat"}
+              onOpenAnalysis={() => setTakeView("analysis")}
+              onCategoryChange={() => setComparisonVersion((version) => version + 1)}
+              events={loaded.result.rhythmEvents}
+              findings={loaded.result.findings}
+              insights={loaded.result.insights}
+              groups={loaded.result.rhythmGroups}
+              alignment={loaded.result.alignment}
+              audio={loaded.audio}
+              focus={focus}
+            />
+            <button type="button" className="secondary-button" onClick={() => openPractice(loaded.result)}>
+              Generate practice
+            </button>
+            </div>
+            <div hidden={takeView !== "compare"}>
+            <TakeComparison
+              key={`compare-${sample}`}
+              collapseVersion={comparisonVersion}
+              openOnEnter={takeView === "compare"}
+              variant="clip"
+              allowUpload
+              current={{
+                id: sample,
+                name: sample,
+                date: "This clip",
+                createdAt: "2020-01-02",
+                result: loaded.result,
+              }}
+              others={siblings}
+              onFocus={focusAnalysis}
+            />
+            </div>
+            </div>
+          </div>
+        ) : (
+          <p>Loading practice clip…</p>
+        )}
+        <dialog ref={dialog} className="project-dialog studio-dialog" aria-labelledby="dialog-title"
+          onClose={() => setSeed(undefined)}
+          onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+          <div className="dialog-content">
+            <button type="button" className="dialog-close" aria-label="Close dialog" onClick={() => dialog.current?.close()}>✕</button>
+            {seed && (
+              <EtudeWriter seed={seed} defaultInstrument={instrumentForProfile()}
+                collections={[sample, "Etudes"]}
+                onSave={async (etude, collection, request) => {
+                  if (!user) throw new Error("Sign in to save practice pieces.");
+                  await putStudio("pieces", etudePiece(etude, collection, request, user.uid));
+                  dialog.current?.close();
+                  setSavedTitle(etude.title);
+                }} />
+            )}
+          </div>
+        </dialog>
+      </main>
+    </div>
   );
 }
