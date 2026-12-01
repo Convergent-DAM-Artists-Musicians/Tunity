@@ -1,21 +1,27 @@
 /** Browser-local studio storage (IndexedDB), scoped by signed-in user. */
 
-type Store = "projects" | "pieces";
+type Store = "projects" | "pieces" | "clips";
 const NAME = "tunity-studio";
 
 let opening: Promise<IDBDatabase> | undefined;
 function open() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === "undefined") return reject(new Error("This browser cannot store studio data."));
-    const request = indexedDB.open(NAME, 1);
+    // Version 2 adds saved clips; upgrading only creates the missing store.
+    const request = indexedDB.open(NAME, 2);
     request.onupgradeneeded = () => {
-      for (const store of ["projects", "pieces"]) {
+      for (const store of ["projects", "pieces", "clips"]) {
         if (!request.result.objectStoreNames.contains(store))
           request.result.createObjectStore(store, { keyPath: "id" }).createIndex("uid", "uid");
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // Let a newer version in another tab upgrade instead of waiting on this one.
+      request.result.onversionchange = () => { request.result.close(); opening = undefined; };
+      resolve(request.result);
+    };
     request.onerror = () => { opening = undefined; reject(request.error); };
+    request.onblocked = () => { opening = undefined; reject(new Error("Close other Tunity tabs, then reload, to finish updating saved data.")); };
   });
   return opening;
 }
