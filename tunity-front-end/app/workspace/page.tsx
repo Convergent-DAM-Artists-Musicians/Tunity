@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { HeroStaff, Logo } from "@/components/brand";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { PerformanceReview } from "@/components/rhythm/rhythm-review";
@@ -14,13 +15,17 @@ import { type SheetChoice } from "@/lib/sheet-model";
 import { loadProfile } from "@/lib/profile";
 import { type AnalysisResult, type ReviewFocus } from "@/lib/studio/analysis";
 import { cleanNotes } from "@/lib/studio/compare";
-import { instrumentForProfile } from "@/lib/studio/etude";
-import { listStudio, putStudio } from "@/lib/studio/studio-db";
+import { INSTRUMENTS, instrumentForProfile } from "@/lib/studio/etude";
+import { deleteStudio, listStudio, putStudio } from "@/lib/studio/studio-db";
 import type { CoachResult, EtudeResult, PracticePiece, StudyGuide as Guide, StudySource, TakeMessage } from "@/lib/studio/types";
 import { CoachPanel } from "@/components/studio/coach-panel";
 import { TakeComparison, type TakeOption } from "@/components/studio/take-comparison";
 import { TakeNavigation, type TakeView } from "@/components/studio/take-navigation";
-import { EtudeWriter } from "@/components/studio/etude-writer";
+import { EtudeWriter, type EtudeSeed } from "@/components/studio/etude-writer";
+import { ClipLibrary, LibrarySearch, type PickedMoment, type PracticeSeed } from "@/components/search/library-search";
+import { clipFromMoment, sameRange, type Clip } from "@/lib/search/clips";
+import type { LibraryTake } from "@/lib/search/library";
+import type { AnalysisResult as SampleResult } from "@/lib/studio/analysis";
 import { etudePiece } from "@/components/studio/session-practice";
 import { StudyGuide } from "@/components/studio/study-guide";
 import { PieceDetail, PracticePieces } from "@/components/studio/practice-pieces";
@@ -132,6 +137,13 @@ export default function Home() {
   const [studyFromUpload, setStudyFromUpload] = useState(false);
   const [studyCache, setStudyCache] = useState<Record<string, Guide>>({});
   const [instrument, setInstrument] = useState(instrumentForProfile());
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [searchRequest, setSearchRequest] = useState<{ text: string; nonce: number }>();
+  const [etudeSeed, setEtudeSeed] = useState<EtudeSeed>();
+  const [etudeKey, setEtudeKey] = useState(0);
+  const [samples, setSamples] = useState<{ id: string; title: string; result: SampleResult }[]>();
+  const audioUrls = useRef(new Map<string, string>());
+  const router = useRouter();
 
   useEffect(() => {
     if (modal && !dialog.current?.open) dialog.current?.showModal();
@@ -141,6 +153,7 @@ export default function Home() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    listStudio<Clip>("clips", user.uid).then((saved) => { if (active) setClips(saved); }).catch(() => {});
     Promise.all([listStudio<Project>("projects", user.uid), listStudio<PracticePiece>("pieces", user.uid)])
       .then(([savedProjects, savedPieces]) => {
         if (!active) return;
@@ -194,6 +207,8 @@ export default function Home() {
   }
 
   function generatePractice() {
+    setEtudeSeed(undefined);
+    setEtudeKey((k) => k + 1);
     setModal("etude");
   }
 
@@ -230,6 +245,70 @@ export default function Home() {
     setTakeView("analysis");
     setFocus({ ...f, nonce: Date.now() });
   };
+  // Library search: every analyzed recording in this browser, plus bundled samples in development.
+  const searchable = view === "Search" || view === "Clips";
+  useEffect(() => {
+    if (!searchable || samples || process.env.NODE_ENV !== "development") return;
+    let active = true;
+    fetch("/api/dev-library").then((r) => (r.ok ? r.json() : [])).then((list) => { if (active) setSamples(list); }, () => { if (active) setSamples([]); });
+    return () => { active = false; };
+  }, [searchable, samples]);
+  useEffect(() => () => { for (const url of audioUrls.current.values()) URL.revokeObjectURL(url); }, []);
+
+  const chromatic = INSTRUMENTS.find((i) => i.name === instrument)?.chromatic ?? 0;
+  const libraryTakes: LibraryTake[] = [
+    ...projects.filter((p) => !p.sample && !p.trashed && p.result).map((p) => ({
+      id: p.id, title: p.name, createdAt: p.createdAt, dateLabel: p.date, semester: p.semester, pieceId: p.pieceId,
+      instrument, chromatic, result: p.result!,
+    })),
+    ...(samples ?? []).map((s) => ({ id: s.id, title: s.title, instrument, chromatic, result: s.result, sample: true })),
+  ];
+  const libraryReady = process.env.NODE_ENV !== "development" || samples !== undefined;
+
+  async function audioFor(takeId: string) {
+    if (/^(practice|eval):/.test(takeId)) return `/api/dev-library?audio=${encodeURIComponent(takeId)}`;
+    const cached = audioUrls.current.get(takeId);
+    if (cached) return cached;
+    const file = projects.find((p) => p.id === takeId)?.audioFile;
+    if (!file) return undefined;
+    const url = URL.createObjectURL(file);
+    audioUrls.current.set(takeId, url);
+    return url;
+  }
+
+  function openTake(takeId: string, range?: { startSec: number; endSec: number }) {
+    if (takeId.startsWith("practice:")) { router.push(`/dev/performance?sample=${encodeURIComponent(takeId.slice(9))}`); return; }
+    const project = projects.find((p) => p.id === takeId);
+    if (!project) { setNotice("This sample has no take page. Play its moments from the results."); return; }
+    openProject(project);
+    if (range) requestFocus({ startSec: range.startSec, endSec: range.endSec });
+  }
+
+  async function saveClips(items: PickedMoment[], collection: string, search: string) {
+    if (!user) throw new Error("Sign in to save clips.");
+    const fresh = items.filter((i) => !clips.some((c) => sameRange(c, i.moment)))
+      .map((i) => clipFromMoment(i.moment, i.hit, search, collection, user.uid));
+    await Promise.all(fresh.map((c) => putStudio("clips", c)));
+    setClips((all) => [...fresh, ...all]);
+    return fresh.length;
+  }
+
+  async function updateClip(clip: Clip) {
+    await putStudio("clips", clip);
+    setClips((all) => all.map((c) => (c.id === clip.id ? clip : c)));
+  }
+
+  async function deleteClip(clip: Clip) {
+    await deleteStudio("clips", clip.id);
+    setClips((all) => all.filter((c) => c.id !== clip.id));
+  }
+
+  function practiceFrom(seed: PracticeSeed) {
+    setEtudeSeed({ ...seed, instrument });
+    setEtudeKey((k) => k + 1);
+    setModal("etude");
+  }
+
   const pieceFile = (piece: PracticePiece) => new File([piece.file], piece.fileName, { type: piece.file.type || "application/xml" });
 
   function chooseAudio(file?: File) {
@@ -359,17 +438,20 @@ export default function Home() {
         <button className="workspace-new" onClick={() => openUpload()}>New recording <Icon name="plus" size={18} /></button>
 
         <nav aria-label="Main navigation">
-          {(["Home", "Pieces", "Files", "Trash"] as const).map((item, i) => (
+          {(["Home", "Pieces", "Clips", "Files", "Trash"] as const).map((item, i) => (
             <button key={item} className={`nav-item ${view === item ? "active" : ""}`}
               aria-current={view === item ? "page" : undefined}
               onClick={() => { setView(item); setSearch(""); setNotice(""); }}>
-              <Icon name={(["home", "spark", "folder", "trash"] as const)[i]} />
+              <Icon name={(["home", "spark", "music", "folder", "trash"] as const)[i]} />
               <span>{item === "Home" ? "Projects" : item === "Pieces" ? "Practice pieces" : item}</span>
               {item === "Files" && (
                 <span className="nav-count">{projects.filter(p => !p.trashed).length}</span>
               )}
               {item === "Pieces" && (
                 <span className="nav-count">{pieces.filter(p => !p.trashed).length}</span>
+              )}
+              {item === "Clips" && clips.length > 0 && (
+                <span className="nav-count">{clips.length}</span>
               )}
             </button>
           ))}
@@ -396,11 +478,19 @@ export default function Home() {
         <section className="welcome" aria-labelledby="welcome-heading">
           <div className="workspace-hero"><HeroStaff /><h1 id="welcome-heading">Welcome</h1></div>
 
-          <form className="prompt-bar" role="search" onSubmit={e => { e.preventDefault(); setView("Home"); }}>
+          <form className="prompt-bar" role="search" onSubmit={e => {
+            e.preventDefault();
+            const text = search.trim();
+            if (!text) return;
+            // Enter searches inside every recording; typing alone still filters project names.
+            setSearchRequest({ text, nonce: Date.now() });
+            setSearch("");
+            setView("Search");
+          }}>
             <Icon name="search" />
-            <input aria-label="Search your projects"
-              placeholder="Search your projects…" value={search}
-              maxLength={100} onChange={e => { setSearch(e.target.value); setView("Home"); }} />
+            <input aria-label="Search your projects and recordings"
+              placeholder="Search projects, or ask: “Where do I play F♯ sharp?”" value={search}
+              maxLength={300} onChange={e => { setSearch(e.target.value); if (view !== "Search") setView("Home"); }} />
             {search && <button type="button" aria-label="Clear project search" onClick={() => setSearch("")}><Icon name="close" size={20} /></button>}
           </form>
 
@@ -413,8 +503,15 @@ export default function Home() {
         </section>
 
         {notice && <p className="audio-library-status" role="status">{notice}</p>}
-        <section className="workspace" aria-label={view === "Pieces" ? "Practice pieces" : "Project library"}>
-          {view === "Pieces" ? (
+        <section className="workspace" aria-label={view === "Pieces" ? "Practice pieces" : view === "Search" ? "Search results" : view === "Clips" ? "Saved clips" : "Project library"}>
+          {view === "Search" ? (
+            <LibrarySearch request={searchRequest} takes={libraryTakes} ready={libraryReady} semesters={semesters.slice(1)}
+              signedIn={!!user} clips={clips} audioFor={audioFor} onSaveClips={saveClips} onOpenTake={openTake}
+              onPractice={practiceFrom} onShowClips={() => setView("Clips")} />
+          ) : view === "Clips" ? (
+            <ClipLibrary clips={clips} signedIn={!!user} audioFor={audioFor} onUpdate={updateClip} onDelete={deleteClip}
+              onOpenTake={openTake} onPractice={practiceFrom} />
+          ) : view === "Pieces" ? (
             <PracticePieces pieces={pieces}
               takeCounts={Object.fromEntries(pieces.map((p) => [p.id, projects.filter((t) => t.pieceId === p.id && !t.trashed).length]))}
               onOpen={(piece) => { setSelectedPiece(piece); setModal("piece"); }}
@@ -726,8 +823,8 @@ export default function Home() {
           {modal === "account" && <><h2 id="dialog-title">Your band account</h2><p className="dialog-intro">{user?.email}</p><p>Recordings, sheet music, progress, and feedback are shared by everyone signed in to this band account.</p><Link className="primary-button" href="/profile">Band account and sign-in settings</Link><button className="secondary-button full-width" disabled={!!authBusy} onClick={() => void logOut()}>Sign out</button>{authError && <p role="alert">{authError}</p>}</>}
 
           {modal === "etude" && (
-            <EtudeWriter defaultInstrument={instrument}
-              collections={[...new Set(["Etudes", ...pieces.filter((p) => !p.trashed).map((p) => p.collection)])]}
+            <EtudeWriter key={etudeKey} seed={etudeSeed} defaultInstrument={instrument}
+              collections={[...new Set(["Etudes", ...(etudeSeed?.collection ? [etudeSeed.collection] : []), ...pieces.filter((p) => !p.trashed).map((p) => p.collection)])]}
               onSave={saveEtude} />
           )}
 
