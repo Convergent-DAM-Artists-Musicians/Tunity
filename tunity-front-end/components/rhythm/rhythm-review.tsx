@@ -143,6 +143,7 @@ export function PerformanceReview({
 }: Props) {
   const measures = [...new Set(events.map((e) => e.measure))];
   const [category, setCategory] = useState("all");
+  const [showMeasureDetails, setShowMeasureDetails] = useState(false);
   const [loop, setLoop] = useState(false);
   const [rate, setRate] = useState(1);
   const referencePlayer = useRef<AudioContext | null>(null);
@@ -169,6 +170,7 @@ export function PerformanceReview({
   const [playError, setPlayError] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const measureNavRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const startAt = useRef(0);
   const stopAt = useRef<number | null>(null);
@@ -192,6 +194,7 @@ export function PerformanceReview({
   if (focus && focus.nonce !== appliedFocus) {
     setAppliedFocus(focus.nonce);
     setCategory("all");
+    setShowMeasureDetails(true);
     const index = focusMeasure === undefined ? -1 : measures.indexOf(focusMeasure);
     if (index >= 0) {
       setMeasureIndex(index);
@@ -373,6 +376,8 @@ export function PerformanceReview({
         onBand={(index) => {
           const finding = allFindings[index];
           onOpenAnalysis?.();
+          setCategory("all");
+          setShowMeasureDetails(true);
           const event = events.find((item) => item.expectedId === finding.expectedId);
           if (event) reviewFinding(finding, event);
           void listen(Math.max(0, finding.startSec - 0.12), (finding.endSec ?? finding.startSec + 0.25) + 0.12);
@@ -394,6 +399,7 @@ export function PerformanceReview({
             onClick={() => {
               if (category !== "all") onCategoryChange?.();
               setCategory("all");
+              if (category !== "all") setShowMeasureDetails(false);
             }}
           >
             <strong>All findings</strong>
@@ -439,6 +445,42 @@ export function PerformanceReview({
         </nav>
       )}
       <div className="rr-analysis-content">
+      {category === "all" && (
+        <div className="rr-findings-overview">
+          {findings.length > 0 ? (
+            <ul aria-label="Findings across the recording">
+              {[...findings].sort((a, b) => a.startSec - b.startSec).map((finding, index) => {
+                const event = events.find((item) => item.expectedId === finding.expectedId);
+                const measure = event?.measure ?? finding.measure;
+                const beat = event?.beat ?? finding.beat;
+                return (
+                  <li key={index}>
+                    <div>
+                      <strong>{findingTitle(finding.kind)}</strong>
+                      <span>{measure ? `Measure ${measure}${beat === undefined ? "" : ` · Beat ${beat}`}` : `${finding.startSec.toFixed(2)}s`}</span>
+                      <p>{finding.message}</p>
+                    </div>
+                    {(event || audio) && (
+                      <button type="button" className="secondary-button" onClick={() => {
+                        setShowMeasureDetails(true);
+                        reviewFinding(finding, event);
+                        requestAnimationFrame(() => {
+                          measureNavRef.current?.focus({ preventScroll: true });
+                          measureNavRef.current?.scrollIntoView({ block: "start" });
+                        });
+                      }}>Review <span aria-hidden="true">→</span></button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p>No findings to review.</p>}
+          <button type="button" className="secondary-button rr-measure-toggle" aria-expanded={showMeasureDetails}
+            onClick={() => setShowMeasureDetails(!showMeasureDetails)}>
+            {showMeasureDetails ? "Hide measure details" : "Show measure details"}
+          </button>
+        </div>
+      )}
       {category !== "all" && (
         <p className="rr-categoryHelp">
           {insights?.categories.find((c) => c.id === category)?.detail}
@@ -452,7 +494,8 @@ export function PerformanceReview({
             mistakes.
           </p>
         )}
-      <nav className={styles.measures} aria-label="Choose a measure">
+      <div hidden={category === "all" && !showMeasureDetails}>
+      <nav ref={measureNavRef} tabIndex={-1} className={styles.measures} aria-label="Choose a measure">
         {measures.map((m, i) => {
           const count = findings.filter(
             (f) =>
@@ -1090,6 +1133,7 @@ export function PerformanceReview({
           : "No score supplied; note values and correctness are not inferred."}{" "}
         A flag is a suggestion to review, not a certainty.
       </p>
+      </div>
       </div>
       </div>
       <audio

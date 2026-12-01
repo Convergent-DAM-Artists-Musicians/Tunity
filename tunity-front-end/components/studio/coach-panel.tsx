@@ -77,7 +77,10 @@ export function CoachPanel({ title, result, coach, chat = [], onCoach, onChat, o
         {error && <p className="studio-error" role="alert">{error}</p>}
         {coach && !loading && (
           <>
-            <p className="coach-summary">{coach.summary}</p>
+            <div className="coach-verdict">
+              <h4>Take summary</h4>
+              <p className="coach-summary">{coach.summary}</p>
+            </div>
             {coach.reliability && <details className="coach-reliability"><summary>Analysis limitations</summary><p className="studio-caution">{coach.reliability}</p></details>}
             <ol className="coach-targets">
               {coach.targets.slice(0, 2).map((t, i) => {
